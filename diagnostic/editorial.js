@@ -36,11 +36,12 @@ export function validateReport(data, messages) {
   const everything = sources.join(' ');
   const isQuote = quote => { const core = typeof quote === 'string' ? trimEdges(quote) : ''; return core.length > 0 && normalizedSources.some(source => source.includes(core)); };
   // El motivo (solo el nombre del campo, nunca el contenido) permite diagnosticar sin registrar datos.
-  const fail = reason => { throw new Error('El informe necesita respaldo en la conversación: ' + reason); };
+  // detail (la cita rechazada) viaja solo en la propiedad del error, para orientar al modelo; nunca en el mensaje que se registra.
+  const fail = (reason, detail) => { const error = new Error('El informe necesita respaldo en la conversación: ' + reason); if (detail) error.detail = String(detail).slice(0, 240); throw error; };
   const text = (value, max, where) => { const t = clean(value, max); if (!t) fail('vacío en ' + where); return t; };
   const quotesOf = (block, where) => {
     if (!block || !Array.isArray(block.quotes) || !block.quotes.length) fail('sin citas en ' + where);
-    for (const quote of block.quotes) if (!isQuote(quote)) fail('cita no encontrada en ' + where);
+    for (const quote of block.quotes) if (!isQuote(quote)) fail('cita no encontrada en ' + where, quote);
     return block.quotes.map(quote => quote.trim());
   };
   // Un bloque con cifras solo es válido si cada cifra aparece en sus citas.

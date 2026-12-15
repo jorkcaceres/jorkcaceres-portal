@@ -72,3 +72,9 @@ test('una cifra de la lectura puede venir de otra frase de la persona, pero no d
   if (said.includes('2')) assert.doesNotThrow(() => validateReport(d, messages));
   d.reading.text = 'Tardas 77 horas por cotización.'; assert.throws(() => validateReport(d, messages), /reading/);
 });
+
+test('una cita rechazada lleva la cita en el error para orientar al modelo, pero no en su mensaje', () => {
+  const d = draftReport(); d.reading.quotes = ['Cotizo unas 300 cosas que nadie escribió.'];
+  try { validateReport(d, messages); assert.fail('debía rechazarse'); }
+  catch (error) { assert.match(error.message, /reading/); assert.ok(!error.message.includes('300 cosas')); assert.equal(error.detail, 'Cotizo unas 300 cosas que nadie escribió.'); }
+});
