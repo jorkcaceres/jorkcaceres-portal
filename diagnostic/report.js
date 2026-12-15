@@ -49,9 +49,10 @@ export async function makePDF(record) {
   };
   const rowHeight = size => size * lead;
   const ensure = height => { if (y - height < bottom) addPage(); };
-  const write = (value, { size = body, strong = false, color = textColor, gap = 4, x = margin, maxWidth = width - (x - margin) } = {}) => {
+  const write = (value, { size = body, strong = false, color = textColor, gap = 4, before = 0, x = margin, maxWidth = width - (x - margin) } = {}) => {
     const lines = wrap(value, size, strong, maxWidth);
-    ensure(lines.length * rowHeight(size) + gap);
+    ensure(lines.length * rowHeight(size) + gap + before);
+    y -= before;
     lines.forEach(line => { page.drawText(line, { x, y, size, font: strong ? bold : regular, color }); y -= rowHeight(size); });
     y -= gap;
   };
@@ -62,7 +63,7 @@ export async function makePDF(record) {
 
   addPage();
   write('RADIOGRAFÍA · MODELO ' + (record.result?.version || ''), { size: 8.5, strong: true, color: ink, gap: 3 });
-  write('Radiografía de ' + r.process_name, { size: 18, strong: true, color: ink, gap: 4 });
+  write('Radiografía de ' + r.process_name, { size: 18, strong: true, color: ink, gap: 4, before: 8 });
   write('Dirigido a: ' + r.owner + (record.contact?.company_name ? '  |  ' + record.contact.company_name : ''), { size: 10, color: muted, gap: 6 });
 
   heading('Lectura principal');
