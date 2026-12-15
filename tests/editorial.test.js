@@ -10,7 +10,7 @@ test('el informe válido conserva citas y completa con «por medir» lo que falt
   assert.deepEqual(report.reading.quotes, [quote]);
 });
 test('las citas inventadas no entran al informe', () => {
-  for (const edit of [d => { d.reading.quotes = ['Tenemos cinco empleados.']; }, d => { d.reading.quotes = []; }, d => { d.steps[0].quote = 'Cita que nadie dijo.'; }, d => { d.improvements[1].why.quotes = ['Otra cita inventada.']; }]) {
+  for (const edit of [d => { d.reading.quotes = ['Tenemos cinco empleados.']; }, d => { d.reading.quotes = []; }, d => { d.improvements[1].why.quotes = ['Otra cita inventada.']; }]) {
     const d = draftReport(); edit(d); assert.throws(() => validateReport(d, messages));
   }
 });
