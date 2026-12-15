@@ -19,3 +19,13 @@
 .diagnostic-intro{max-width:none;margin:20px 0 36px}
 .diagnostic-entry,.diagnostic-entry-actions,.diagnostic-entry + p{max-width:none;margin-inline:0}
 .diagnostic-conversation,.diagnostic-review{max-width:none;margin-inline:0}
+
+/* Radiografía de un proceso: datos reunidos y mapa del proceso. */
+.diagnostic-known{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0 0 18px}
+.diagnostic-known li{background:#eef1f6;color:#536078;padding:6px 12px;border-radius:20px;font-size:13px}
+.diagnostic-known li.is-known{background:#e8eef8;color:#0d378c;font-weight:600}
+.diagnostic-map{counter-reset:paso;list-style:none;padding:0;margin:12px 0 20px;display:grid;gap:10px}
+.diagnostic-map li{counter-increment:paso;position:relative;background:#fff;border:1px solid #e0e5ee;border-radius:14px;padding:14px 16px 14px 56px;overflow-wrap:anywhere}
+.diagnostic-map li::before{content:counter(paso);position:absolute;left:16px;top:14px;width:28px;height:28px;display:grid;place-items:center;background:#0d378c;color:#fff;border-radius:50%;font-size:14px;font-weight:600}
+.diagnostic-map small{color:#536078}
+.diagnostic-result ul{line-height:1.6}

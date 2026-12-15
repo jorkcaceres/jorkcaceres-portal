@@ -1,76 +1,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AXES, evaluate, scoreCriterion, QUESTIONS, VERSION, LEVELS } from '../diagnostic/model.js';
-import { reportHTML, radar, makePDF, comparison } from '../diagnostic/report.js';
+import { VERSION, INFO_ITEMS, REQUIRED_ITEMS, isReady, knownCount, MAX_USER_TURNS, MIN_TURNS_TO_WRAP_UP } from '../diagnostic/model.js';
+import { reportHTML, makePDF } from '../diagnostic/report.js';
+import { draftReport, worstCaseReport, messages } from './radiography-fixture.js';
+import { validateReport } from '../diagnostic/editorial.js';
 
-const observed = n => ({ status: 'observed', evidence: 'Revisamos los pendientes cada semana.', steps: Array.from({ length: 5 }, (_, i) => i < n ? 'Revisamos los pendientes cada semana.' : '') });
-test('version 1.4.1 preserves the six-level maturity scale', () => {
-  assert.equal(VERSION, '1.4.2');
-  assert.deepEqual(LEVELS, ['No establecido', 'Inicial', 'Repetible', 'Definido', 'Medido', 'Optimizado']);
-});
+const record = report => ({ id: 'fixture', contact: { company_name: 'Negocio ficticio' }, result: { version: VERSION, report } });
+import { PDFDocument } from '../diagnostic/vendor/pdf-lib.js';
+const pages = async bytes => (await PDFDocument.load(bytes)).getPageCount();
 
-test('unknown and missing never become zero', () => {
-  assert.equal(scoreCriterion(), null);
-  assert.equal(scoreCriterion({ status: 'unknown' }), null);
-  assert.equal(evaluate().coverage, 0);
-  assert.equal(evaluate().actions.length, 0);
+test('versión 2.0.0 y datos mínimos de la conversación', () => {
+  assert.equal(VERSION, '2.0.0');
+  assert.equal(INFO_ITEMS.length, 7);
+  assert.ok(REQUIRED_ITEMS.every(id => INFO_ITEMS.some(item => item.id === id)));
+  assert.equal(isReady({}), false);
+  assert.equal(isReady({ process: true, steps: true }), false);
+  assert.equal(isReady({ process: true, steps: true, pain: true }), true);
+  assert.equal(knownCount({ process: true, volume: true, failure: false }), 2);
+  assert.ok(MIN_TURNS_TO_WRAP_UP < MAX_USER_TURNS);
 });
-test('zero requires an explicit absence with evidence', () => {
-  assert.equal(scoreCriterion({ status: 'absent', evidence: '' }), null);
-  assert.equal(scoreCriterion({ status: 'absent', evidence: 'No llevo registros.' }), 0);
+test('el informe en pantalla trae las ocho secciones de la guía de respuesta y no usa ejes ni puntajes', () => {
+  const html = reportHTML(record(draftReport()));
+  for (const heading of ['Lectura principal', 'Mapa del proceso', 'Dónde se atora', 'Tres mejoras', 'Línea base', 'Tu victoria rápida de esta semana', 'Lo que falta por medir']) assert.ok(html.includes(heading), heading);
+  assert.ok(!html.includes('Siguiente paso'), 'el siguiente paso es opcional');
+  assert.ok(!/radar|autoevaluaci|madurez|6 ejes/i.test(html));
+  assert.ok(reportHTML(record({ ...draftReport(), next_step: 'Revisemos este cuello de botella en una sesión.' })).includes('Siguiente paso'));
 });
-test('levels must be contiguous, never skip prerequisites', () => {
-  assert.equal(scoreCriterion({ status: 'observed', evidence: 'Uso una hoja', steps: ['Uso una hoja', '', 'Soy avanzado'] }), 1);
-  for (let n = 1; n <= 5; n++) assert.equal(scoreCriterion(observed(n)), n);
+test('el informe escapa contenido no confiable y tolera registros con formato anterior', () => {
+  const r = draftReport(); r.process_name = '<img onerror=alert(1)>'; r.steps[0].step = '<script>bad()</script>';
+  const html = reportHTML(record(r));
+  assert.ok(!html.includes('<script>') && !html.includes('<img')); assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(reportHTML({ contact: {}, result: { version: '1.4.2', axes: [] } }).includes('no tiene el formato actual'));
 });
-test('axis needs both applicable criteria; not applicable is excluded', () => {
-  const facts = { priorities: observed(3) };
-  assert.equal(evaluate(facts).axes[0].score, null);
-  facts.followup = observed(2);
-  assert.equal(evaluate(facts).axes[0].score, 2.5);
-  facts.followup = { status: 'not_applicable', evidence: 'No aplica' };
-  assert.equal(evaluate(facts).axes[0].score, 3);
-});
-test('deterministic scoring and top-three priorities', () => {
-  const facts = Object.fromEntries(AXES.flatMap(a => a.criteria.map(c => [c.id, observed(2)])));
-  const a = evaluate(facts), b = evaluate(structuredClone(facts));
-  assert.deepEqual(a, b); assert.equal(a.coverage, 6); assert.equal(a.actions.length, 3);
-});
-test('partial radar has no fictitious connected polygon', () => {
-  const html = radar(evaluate({ priorities: observed(1), followup: observed(1) }));
-  assert.equal((html.match(/<circle/g) || []).length, 1);
-  assert.ok(!html.includes('fill="#6ba5f244"'));
-});
-test('report escapes untrusted contact and evidence', () => {
-  const html = reportHTML({ contact: { company_name: '<img onerror=alert(1)>' }, context: '<script>bad()</script>', result: evaluate() });
-  assert.ok(!html.includes('<script>')); assert.ok(html.includes('&lt;script&gt;'));
-});
-test('history comparison excludes missing scores and incompatible models', () => {
-  const previous = { contact: { company_name: 'Prueba' }, result: evaluate({ priorities: observed(1), followup: observed(1) }) };
-  const record = { contact: { company_name: 'Prueba' }, result: evaluate({ priorities: observed(3), followup: observed(3) }), previous };
-  assert.equal(comparison(record).rows[0].delta, 2);
-  assert.equal(comparison(record).rows[1].delta, null);
-  previous.result.version = '0.1'; assert.equal(comparison(record).compatible, false);
-});
-test('PDF generator handles Spanish, long words and missing scores', async () => {
-  const bytes = await makePDF({ contact: { company_name: 'Empresa de prueba áéíóú ñ 🚀' }, context: 'x'.repeat(1600), result: evaluate() });
+test('el PDF se genera con tildes, emoji y palabras largas', async () => {
+  const r = draftReport(); r.process_name = 'Cotización áéíóú ñ 🚀'; r.reading.text = 'x'.repeat(300);
+  const bytes = await makePDF(record(r));
   assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), '%PDF-');
 });
-
-test('commercial goal comes before a hidden continuity rule', () => {
-  const facts = Object.fromEntries(AXES.flatMap(axis => axis.criteria.map(c => [c.id, observed(1)])));
-  const result = evaluate(facts, 'Quiero mejorar mi modelo comercial y atraer nuevos clientes.');
-  assert.equal(result.actions[0].axis, 'Presencia y captación');
-  assert.equal(result.actions[1].axis, 'Clientes y fidelización');
-  assert.equal(result.actions[2].axis, 'Dirección y prioridades');
+test('el PDF cabe en dos páginas, incluso con todos los campos al máximo', async () => {
+  assert.equal(await pages(await makePDF(record(draftReport()))), 1);
+  assert.ok(await pages(await makePDF(record(worstCaseReport()))) <= 2);
 });
-
-
-test('every initial question covers one complete axis and its practices', () => {
-  assert.equal(QUESTIONS.length, AXES.length);
-  for (const axis of AXES) {
-    const question = QUESTIONS.find(item => item.axis_id === axis.id);
-    assert.ok(question);
-    assert.deepEqual(question.practice_ids, axis.criteria.map(criterion => criterion.id));
-  }
+test('el PDF rechaza registros sin el formato actual', async () => {
+  await assert.rejects(() => makePDF({ result: { version: '1.4.2' } }));
+});
+test('el informe de ejemplo pasa la validación de respaldo', () => {
+  assert.doesNotThrow(() => validateReport(draftReport(), messages));
 });
