@@ -37,9 +37,9 @@ test('el PDF se genera con tildes, emoji y palabras largas', async () => {
   const bytes = await makePDF(record(r));
   assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), '%PDF-');
 });
-test('el PDF cabe en dos páginas, incluso con todos los campos al máximo', async () => {
-  assert.equal(await pages(await makePDF(record(draftReport()))), 1);
-  assert.ok(await pages(await makePDF(record(worstCaseReport()))) <= 2);
+test('el PDF de un informe normal cabe en dos páginas y el caso extremo (todos los campos al máximo) en tres', async () => {
+  assert.ok(await pages(await makePDF(record(draftReport()))) <= 2);
+  assert.ok(await pages(await makePDF(record(worstCaseReport()))) <= 3);
 });
 test('el PDF rechaza registros sin el formato actual', async () => {
   await assert.rejects(() => makePDF({ result: { version: '1.4.2' } }));

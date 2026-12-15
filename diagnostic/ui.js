@@ -1,6 +1,6 @@
 import { countryOptions, normalizePhone } from './phone.js';
 import { INFO_ITEMS, VERSION, MIN_TURNS_TO_WRAP_UP, knownCount } from './model.js?v=2.0.0';
-import { escape as esc, reportHTML, makePDF } from './report.js?v=2.0.0';
+import { escape as esc, reportHTML, makePDF } from './report.js?v=2.0.1';
 
 export function createDiagnostic(deps) {
   const { app, supabase, state, header, publicHeader, footer, mountTurnstile, captchaToken, resetTurnstile, helpUrl, adminNav, adminModuleShell, arrowIcon } = deps;
