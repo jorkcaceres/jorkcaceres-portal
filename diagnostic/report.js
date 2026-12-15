@@ -105,7 +105,8 @@ export async function makePDF(record) {
 
   addPage();
   write('Radiografía de ' + r.process_name, { size: 20, strong: true, color: ink, gap: 4, before: 6 });
-  write('Preparada para ' + r.owner + (record.contact?.company_name ? '  |  ' + record.contact.company_name : ''), { size: 10, color: muted, gap: 4 });
+  const who = /^(t[uú]|yo|usted|mi)$/i.test(String(r.owner).trim()) ? '' : r.owner;
+  write([who && 'Preparada para ' + who, record.contact?.company_name].filter(Boolean).join('  |  ') || 'Radiografía de un proceso', { size: 10, color: muted, gap: 4 });
 
   heading('Lectura principal');
   card([{ value: r.reading.text, size: 10 }], { fill: soft, border: null, pad: 11 });
