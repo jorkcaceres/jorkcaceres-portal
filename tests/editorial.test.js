@@ -36,3 +36,21 @@ test('faltan secciones obligatorias: se rechaza el informe incompleto', () => {
   for (const key of ['reading', 'bottleneck', 'baseline', 'quick_win', 'closing', 'process_name']) { const d = draftReport(); delete d[key]; assert.throws(() => validateReport(d, messages), key); }
   const d = draftReport(); d.steps = []; assert.throws(() => validateReport(d, messages));
 });
+
+test('una cita con distinta mayúscula, espacios o signos en los bordes sigue siendo válida', () => {
+  const d = draftReport();
+  d.reading.quotes = ['  cotizo por whatsapp y paso el precio a una hoja de cálculo ', 'SOY ANA, LA RESPONSABLE'];
+  d.steps[0].quote = '«cotizo por WhatsApp y paso el precio a una hoja de cálculo»';
+  assert.doesNotThrow(() => validateReport(d, messages));
+});
+test('una cita parecida pero que la persona no dijo sigue rechazándose, y el motivo nombra solo el campo', () => {
+  const d = draftReport(); d.improvements[2].why.quotes = ['Cotizo por correo y paso el precio a una hoja'];
+  assert.throws(() => validateReport(d, messages), /improvements\.why/);
+  const e = draftReport(); e.reading.quotes = [];
+  assert.throws(() => validateReport(e, messages), /reading/);
+});
+test('el volumen es un dato más del informe y sus cifras deben ser de la persona', () => {
+  const d = draftReport(); d.baseline.volume = 'unas quince por semana'; assert.equal(validateReport(d, messages).baseline.volume, 'unas quince por semana');
+  d.baseline.volume = '40 por semana'; assert.throws(() => validateReport(d, messages), /baseline\.volume/);
+  const e = draftReport(); e.baseline.volume = ''; assert.equal(validateReport(e, messages).baseline.volume, 'por medir');
+});

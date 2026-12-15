@@ -11,7 +11,7 @@ export function reportHTML(record) {
     <h2>Mapa del proceso</h2><ol class="diagnostic-map">${r.steps.map(s => `<li><strong>${escape(s.step)}</strong><br><small>${escape(s.who)} · ${escape(s.tool)} · ${escape(s.time)}</small></li>`).join('')}</ol>
     <h2>Dónde se atora</h2><article class="card"><h3>${escape(r.bottleneck.where)}</h3><p>${escape(r.bottleneck.explanation.text)}</p><p class="field-note">Causa principal: ${escape(r.bottleneck.cause_type)}</p></article>
     <h2>Tres mejoras</h2>${r.improvements.map((m, i) => `<article class="card"><p class="eyebrow">Mejora ${i + 1} · ${escape(m.solution_type)}</p><h3>${escape(m.title)}</h3><p>${escape(m.what)}</p><p><strong>Por qué:</strong> ${escape(m.why.text)}</p><p class="field-note">Esfuerzo ${escape(levels[m.effort] || m.effort)} · Impacto ${escape(levels[m.impact] || m.impact)}</p></article>`).join('')}
-    <h2>Línea base</h2><article class="card"><p><strong>Qué medir hoy:</strong> ${escape(r.baseline.measure)}</p><p><strong>Hoy:</strong> ${escape(r.baseline.current)}</p><p><strong>Cómo saber si mejoró:</strong> ${escape(r.baseline.how_to_know)}</p></article>
+    <h2>Línea base</h2><article class="card"><p><strong>Qué medir hoy:</strong> ${escape(r.baseline.measure)}</p><p><strong>Hoy:</strong> ${escape(r.baseline.current)}</p>${r.baseline.volume ? `<p><strong>Volumen:</strong> ${escape(r.baseline.volume)}</p>` : ''}<p><strong>Cómo saber si mejoró:</strong> ${escape(r.baseline.how_to_know)}</p></article>
     <h2>Tu victoria rápida de esta semana</h2><article class="card"><p>${escape(r.quick_win.action)}</p><p><strong>Resultado esperado:</strong> ${escape(r.quick_win.expected_result)}</p><p><strong>Cuándo revisarlo:</strong> ${escape(r.quick_win.review_when)}</p></article>
     ${r.missing?.length ? `<h2>Lo que falta por medir</h2><ul>${r.missing.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` : ''}
     ${r.next_step ? `<h2>Siguiente paso</h2><p>${escape(r.next_step)}</p>` : ''}
@@ -86,6 +86,7 @@ export async function makePDF(record) {
   heading('Línea base');
   entry('Qué medir hoy', r.baseline.measure, 1);
   entry('Hoy', unit(r.baseline.current), 1);
+  if (r.baseline.volume) entry('Volumen', r.baseline.volume, 1);
   entry('Cómo saber si mejoró', r.baseline.how_to_know);
 
   heading('Tu victoria rápida de esta semana');
