@@ -56,11 +56,13 @@ export function validateReport(data, messages) {
     return t;
   };
   if (!data || typeof data !== 'object') fail('informe vacío');
-  const steps = (Array.isArray(data.steps) ? data.steps : []).map(item => {
-    if (!isQuote(item?.quote)) fail('cita no encontrada en steps');
+  // Un paso sin cita literal que lo respalde no se muestra (el modelo suele rellenar con «por medir»
+  // los pasos que la persona no describió). Si no queda ninguno respaldado, el informe no es válido.
+  const steps = (Array.isArray(data.steps) ? data.steps : []).filter(item => isQuote(item?.quote)).map(item => {
     return { step: fact(item.step, 140, 'steps.step', ''), who: fact(item.who, 70, 'steps.who'), tool: fact(item.tool, 70, 'steps.tool'), time: fact(item.time, 50, 'steps.time'), quote: item.quote.trim() };
   });
-  if (!steps.length || steps.some(item => !item.step)) fail('pasos incompletos');
+  if (!steps.length) fail('ningún paso respaldado por la conversación');
+  if (steps.some(item => !item.step)) fail('pasos incompletos');
   const improvements = (Array.isArray(data.improvements) ? data.improvements : []).map(item => {
     if (!SOLUTIONS.includes(item?.solution_type) || !LEVELS.includes(item?.effort) || !LEVELS.includes(item?.impact)) fail('valores de mejora no permitidos');
     return { title: text(item.title, 80, 'improvements.title'), what: text(item.what, 260, 'improvements.what'), solution_type: item.solution_type, effort: item.effort, impact: item.impact, why: groundedText(item.why, 240, 'improvements.why') };

@@ -54,3 +54,14 @@ test('el volumen es un dato más del informe y sus cifras deben ser de la person
   d.baseline.volume = '40 por semana'; assert.throws(() => validateReport(d, messages), /baseline\.volume/);
   const e = draftReport(); e.baseline.volume = ''; assert.equal(validateReport(e, messages).baseline.volume, 'por medir');
 });
+
+test('un paso sin cita que lo respalde se omite y el resto del informe sigue válido', () => {
+  const d = draftReport(); d.steps.push({ ...d.steps[0], step: 'Paso sin respaldo', quote: 'por medir' });
+  const result = validateReport(d, messages);
+  assert.equal(result.steps.length, draftReport().steps.length);
+  assert.ok(!result.steps.some(item => item.step === 'Paso sin respaldo'));
+});
+test('si ningún paso tiene respaldo, el informe se rechaza nombrando solo el campo', () => {
+  const d = draftReport(); d.steps = d.steps.map(item => ({ ...item, quote: 'por medir' }));
+  assert.throws(() => validateReport(d, messages), /ningún paso/);
+});
