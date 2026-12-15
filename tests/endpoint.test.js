@@ -38,7 +38,7 @@ class Query {
 globalThis.__diagnosticTestClient = () => ({ from: table => new Query(table), rpc: async () => ({ data: true }), auth: { getUser: async () => ({ data: { user } }) } });
 globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: 'test', SUPABASE_SERVICE_ROLE_KEY: 'test', OPENAI_API_KEY: available ? 'fixture-only' : '', DIAGNOSTIC_MODEL: 'fixture-only', TURNSTILE_SECRET_KEY: 'fixture-only' })[k] }, serve: fn => { handler = fn; } };
 const providerLog = [];
-let neverDone = false, brokenReport = false;
+let neverDone = false, brokenReport = false, verificationFails = false;
 globalThis.fetch = async (url, options) => {
   if (url.includes('siteverify')) return Response.json({ success: true, hostname: 'portal.jorkcaceres.com' });
   calls++;
@@ -46,7 +46,10 @@ globalThis.fetch = async (url, options) => {
   providerLog.push({ name, instructions: body.instructions });
   const users = input.conversation.filter(m => m.role === 'user'), quote = users[0].content;
   let value;
-  if (name === 'diagnostic_turn') {
+  if (name === 'diagnostic_verification') {
+    const failing = users.length < 5 && verificationFails;
+    value = failing ? { ok: false, flags: ['200 camiones al día y 20 minutos en total'], question: '¿Cuántos camiones despachas en un día típico?' } : { ok: true, flags: [], question: '' };
+  } else if (name === 'diagnostic_turn') {
     const n = users.length;
     value = { reply: '¿Puedes darme un ejemplo reciente?', done: !neverDone && n >= 3, known: { process: n >= 1, trigger: false, steps: n >= 2, volume: false, baseline: false, pain: n >= 3, failure: false } };
   } else {
@@ -191,3 +194,30 @@ test('suggestions require the session secret and retries create one message', as
   assert.equal(feedback.get(body.requestId).email, 'prueba@example.invalid');
 });
 
+
+test('la verificación sale de la sección administrada de la guía: sin sección no se ejecuta', async () => {
+  const s = session(); providerLog.length = 0;
+  await request({ action: 'start', ...s, contact, token: 'fixture' });
+  for (const text of ['Atiendo pedidos por WhatsApp.', 'Los anoto a mano en una hoja.', 'Se me olvidan algunos pedidos.']) await say(s, text);
+  assert.equal(providerLog.filter(c => c.name === 'diagnostic_verification').length, 0);
+  assert.equal(rows.get(s.id).state.phase, 'review');
+});
+test('la verificación pregunta una sola vez, vuelve a revisar y deja los datos por confirmar en el informe', async () => {
+  const saved = settings; verificationFails = true;
+  settings = { ...settings, analysis_guide: 'GUIA-ANALISIS-DE-PRUEBA\n\n## Verificación antes de cerrar\nREGLA-ADMIN-UNO: cantidad por tiempo no supera la jornada.\n\n## Precedencia\nOtra sección.' };
+  const s = session(); providerLog.length = 0;
+  await request({ action: 'start', ...s, contact, token: 'fixture' });
+  await say(s, 'Despacho rutas por WhatsApp.'); await say(s, 'Las asigno en una hoja.');
+  let r = await state(await say(s, 'Se pierde la mañana si alguien no responde.'));
+  assert.equal(r.phase, 'question', 'no cierra: pide confirmar');
+  assert.equal(r.messages.at(-1).content, '¿Cuántos camiones despachas en un día típico?');
+  const check = providerLog.find(c => c.name === 'diagnostic_verification');
+  assert.ok(check.instructions.includes('REGLA-ADMIN-UNO') && !check.instructions.includes('Otra sección'));
+  r = await state(await say(s, 'Unos 200.'));
+  assert.equal(r.phase, 'review', 'tras la respuesta ya no vuelve a preguntar');
+  assert.equal(r.verification.asked, true); assert.deepEqual(r.verification.flags, ['200 camiones al día y 20 minutos en total']);
+  providerLog.length = 0;
+  for (const action of ['prepare', 'verify']) assert.equal((await request({ action, ...s, requestId: crypto.randomUUID() })).status, 200);
+  assert.ok(providerLog.filter(c => c.name === 'radiography_report').every(c => c.instructions.includes('DATOS POR CONFIRMAR') && c.instructions.includes('200 camiones al día')));
+  verificationFails = false; settings = saved;
+});
