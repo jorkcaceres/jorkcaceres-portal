@@ -213,8 +213,10 @@ test('la verificación pregunta una sola vez, vuelve a revisar y deja los datos 
   assert.equal(r.messages.at(-1).content, '¿Cuántos camiones despachas en un día típico?');
   const check = providerLog.find(c => c.name === 'diagnostic_verification');
   assert.ok(check.instructions.includes('REGLA-ADMIN-UNO') && !check.instructions.includes('Otra sección'));
+  assert.ok(!check.instructions.includes('segunda revisión'));
   r = await state(await say(s, 'Unos 200.'));
   assert.equal(r.phase, 'review', 'tras la respuesta ya no vuelve a preguntar');
+  assert.ok(providerLog.filter(c => c.name === 'diagnostic_verification').at(-1).instructions.includes('segunda revisión'), 'la segunda revisión sabe que la persona ya respondió');
   assert.equal(r.verification.asked, true); assert.deepEqual(r.verification.flags, ['200 camiones al día y 20 minutos en total']);
   providerLog.length = 0;
   for (const action of ['prepare', 'verify']) assert.equal((await request({ action, ...s, requestId: crypto.randomUUID() })).status, 200);
