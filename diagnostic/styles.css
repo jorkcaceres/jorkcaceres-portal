@@ -29,3 +29,20 @@
 .diagnostic-map li::before{content:counter(paso);position:absolute;left:16px;top:14px;width:28px;height:28px;display:grid;place-items:center;background:#0d378c;color:#fff;border-radius:50%;font-size:14px;font-weight:600}
 .diagnostic-map small{color:#536078}
 .diagnostic-result ul{line-height:1.6}
+
+/* Caja de respuesta del chat */
+.diagnostic-compose .diagnostic-label{font-weight:700;font-size:14px;color:#1b2433}
+.diagnostic-compose .diagnostic-composer{display:flex;align-items:flex-end;gap:10px;background:#fff;border:1.5px solid #cfd8e6;border-radius:24px;padding:8px 8px 8px 18px;transition:border-color .15s,box-shadow .15s}
+.diagnostic-compose .diagnostic-composer:focus-within{border-color:#6ba5f2;box-shadow:0 0 0 4px #6ba5f233}
+.diagnostic-compose .diagnostic-composer textarea{flex:1;min-width:0;border:0;outline:0;box-shadow:none;background:transparent;resize:none;overflow-y:auto;min-height:28px;max-height:200px;padding:9px 0;line-height:1.45;font-size:16px;color:#1b2433}
+.diagnostic-compose .diagnostic-composer textarea::placeholder{color:#8a94a6}
+.diagnostic-compose .diagnostic-send{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#0d378c;color:#fff;display:grid;place-items:center;cursor:pointer;justify-self:auto;transition:background .15s,transform .1s}
+.diagnostic-compose .diagnostic-send:hover:not(:disabled){background:#0a2c72}
+.diagnostic-compose .diagnostic-send:active:not(:disabled){transform:scale(.94)}
+.diagnostic-compose .diagnostic-send:disabled{background:#b9c3d6;cursor:progress}
+.diagnostic-compose .diagnostic-send svg{width:20px;height:20px}
+.diagnostic-compose .diagnostic-hint{margin:0;font-size:12.5px;color:#5b6577}
+.diagnostic-compose .diagnostic-hint kbd{font:inherit;font-weight:700;background:#f2f2f0;border:1px solid #d5dbe7;border-radius:6px;padding:1px 6px}
+.diagnostic-compose .hint-touch{display:none}
+.diagnostic-compose .diagnostic-actions{margin:4px 0 0}
+@media (pointer:coarse){.diagnostic-compose .hint-keys{display:none}.diagnostic-compose .hint-touch{display:inline}}

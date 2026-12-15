@@ -26,6 +26,7 @@ export function createDiagnostic(deps) {
     app.querySelector('[data-diagnostic-prepare]')?.addEventListener('click', () => mutate('prepare'));
     app.querySelector('[data-diagnostic-start]')?.addEventListener('submit', start);
     app.querySelector('[data-diagnostic-message]')?.addEventListener('submit', send);
+    bindComposer();
     app.querySelector('[data-diagnostic-finish]')?.addEventListener('click', generateDiagnostic);
     app.querySelector('[data-diagnostic-wrapup]')?.addEventListener('click', () => mutate('wrapup'));
     app.querySelector('[data-diagnostic-new]')?.addEventListener('click', newDiagnostic);
@@ -110,6 +111,24 @@ export function createDiagnostic(deps) {
       if (current?.phase === 'done' && credentials?.id) location.hash = `#diagnostico-${credentials.id}`;
     } finally { generating = false; }
   }
+  // Caja de respuesta: Enter envía, Shift+Enter o Alt+Enter agregan una línea y la caja crece con el texto.
+  // En pantallas táctiles Enter queda como salto de línea y se envía con el botón.
+  function bindComposer() {
+    const form = app.querySelector('[data-diagnostic-message]'), box = form?.querySelector('textarea');
+    if (!box) return;
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    const grow = () => { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 200) + 'px'; };
+    box.addEventListener('input', grow);
+    box.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing || touch) return;
+      if (event.shiftKey) return;
+      event.preventDefault();
+      if (event.altKey) { box.setRangeText('\n', box.selectionStart, box.selectionEnd, 'end'); grow(); return; }
+      if (box.value.trim()) form.requestSubmit();
+    });
+    grow();
+    if (!touch && !box.disabled) box.focus({ preventScroll: true });
+  }
   async function send(e) { e.preventDefault(); const input = e.target.querySelector('textarea'); await mutate('message', { message: input.value }); }
   async function download() {
     const button = app.querySelector('[data-diagnostic-pdf]'); if (button) button.disabled = true;
@@ -143,7 +162,7 @@ export function createDiagnostic(deps) {
     const reviewHTML = `<h2>${count >= 5 ? 'Información lista para tu radiografía' : 'Prepararé la radiografía con lo que compartiste'}</h2><p>${count >= 5 ? 'Ya tengo lo necesario para preparar tu radiografía.' : 'Lo que no pude confirmar quedará marcado como «por medir».'}</p><button class="button primary" data-diagnostic-finish>Generar mi radiografía<span class="circle">${arrowIcon}</span></button>`;
     const wrapUp = !reviewing && answers >= MIN_TURNS_TO_WRAP_UP ? `<button class="button secondary" type="button" data-diagnostic-wrapup>Generar con lo que he contado</button>` : '';
     shell(`<div class="${reviewing ? '' : 'diagnostic-conversation'}"><nav class="breadcrumbs" aria-label="Ruta de navegación"><a href="#inicio">Portal</a><span class="breadcrumb-separator" aria-hidden="true">/</span><a href="#diagnostico-nuevo">Radiografía de un proceso</a><span class="breadcrumb-separator" aria-hidden="true">/</span><span aria-current="page">Conversación</span></nav><h1>${reviewing ? 'Preparando tu radiografía' : 'Conversemos sobre tu proceso.'}</h1>${!reviewing ? `<div class="diagnostic-chat-heading"><span class="diagnostic-avatar" aria-hidden="true">J</span><div><strong>Tu proceso</strong><small>Una pregunta a la vez · A tu ritmo</small></div></div>` : ''}<p>${progressText} · Puedes decir «no sé» cuando lo necesites.</p><progress max="${total}" value="${count}" aria-label="Datos del proceso reunidos"></progress>${checklist}<div class="diagnostic-chat" role="log" aria-label="Conversación">${current.messages.map(m => `<article class="diagnostic-message ${m.role === 'user' ? 'from-user' : ''}"><strong>${m.role === 'user' ? 'Tú' : 'Jorkcáceres'}</strong><p>${esc(m.content)}</p></article>`).join('')}</div>
-      ${reviewing ? `<section class="diagnostic-review">${reviewHTML}<section class="diagnostic-progress" data-diagnostic-progress hidden aria-live="polite"><div><span class="diagnostic-progress-spinner" aria-hidden="true"></span><strong data-diagnostic-progress-label>Preparando tu radiografía…</strong><span data-diagnostic-progress-value>0%</span></div><progress max="100" value="0" aria-label="Progreso de generación de la radiografía"></progress></section></section>` : `<form data-diagnostic-message class="diagnostic-compose"><label class="field" for="diagnostic-answer">Tu respuesta<textarea id="diagnostic-answer" name="message" rows="3" maxlength="2000" required></textarea></label><div class="diagnostic-actions"><button class="button primary" type="submit">Enviar respuesta</button>${wrapUp}</div></form>`}
+      ${reviewing ? `<section class="diagnostic-review">${reviewHTML}<section class="diagnostic-progress" data-diagnostic-progress hidden aria-live="polite"><div><span class="diagnostic-progress-spinner" aria-hidden="true"></span><strong data-diagnostic-progress-label>Preparando tu radiografía…</strong><span data-diagnostic-progress-value>0%</span></div><progress max="100" value="0" aria-label="Progreso de generación de la radiografía"></progress></section></section>` : `<form data-diagnostic-message class="diagnostic-compose"><label class="diagnostic-label" for="diagnostic-answer">Tu respuesta</label><div class="diagnostic-composer"><textarea id="diagnostic-answer" name="message" rows="1" maxlength="2000" required placeholder="Escribe aquí con tus palabras…" enterkeyhint="send" autocomplete="off"></textarea><button class="diagnostic-send" type="submit" aria-label="Enviar respuesta" title="Enviar respuesta"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div><p class="diagnostic-hint"><span class="hint-keys"><kbd>Enter</kbd> para enviar · <kbd>Shift</kbd> + <kbd>Enter</kbd> para nueva línea</span><span class="hint-touch">Usa el botón para enviar</span></p>${wrapUp ? `<div class="diagnostic-actions">${wrapUp}</div>` : ''}</form>`}
       <p class="diagnostic-processing" data-diagnostic-status role="status"></p><p data-diagnostic-error hidden role="alert"></p></div>`);
     bind(); const chat = app.querySelector('.diagnostic-chat'); chat.scrollTop = chat.scrollHeight;
     app.querySelector('#diagnostic-answer')?.focus({ preventScroll: true });
