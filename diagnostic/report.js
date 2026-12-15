@@ -14,7 +14,7 @@ export function comparison(record) {
 }
 function comparisonHTML(record) {
   const c = comparison(record); if (!c) return '';
-  return `<section class="card"><h2>Respecto a tu evaluación anterior</h2><p>${new Date(record.previous.created_at).toLocaleDateString('es-CO')} → ${new Date(record.created_at).toLocaleDateString('es-CO')}</p>${c.compatible ? c.rows.map(r => `<p><strong>${escape(r.name)}</strong><br>${r.before === null ? 'Pendiente' : r.before.toFixed(1)} → ${r.now === null ? 'Pendiente' : r.now.toFixed(1)} · ${r.delta === null ? 'Sin comparación suficiente' : `${r.delta > 0 ? '+' : ''}${r.delta.toFixed(1)} puntos`}</p>`).join('') : '<p>El nombre del negocio, la versión del modelo o la guía de decisión cambió. No calculamos diferencias automáticamente.</p>'}<p>Las diferencias reflejan respuestas declaradas. Comprueba que el contexto del negocio siga siendo comparable.</p></section>`;
+  return `<section class="card"><h2>Respecto a tu radiografía anterior</h2><p>${new Date(record.previous.created_at).toLocaleDateString('es-CO')} → ${new Date(record.created_at).toLocaleDateString('es-CO')}</p>${c.compatible ? c.rows.map(r => `<p><strong>${escape(r.name)}</strong><br>${r.before === null ? 'Pendiente' : r.before.toFixed(1)} → ${r.now === null ? 'Pendiente' : r.now.toFixed(1)} · ${r.delta === null ? 'Sin comparación suficiente' : `${r.delta > 0 ? '+' : ''}${r.delta.toFixed(1)} puntos`}</p>`).join('') : '<p>El nombre del negocio, la versión del modelo o la guía de decisión cambió. No calculamos diferencias automáticamente.</p>'}<p>Las diferencias reflejan respuestas declaradas. Comprueba que el contexto del negocio siga siendo comparable.</p></section>`;
 }
 export function radar(result) {
   const point = (i, r) => [220 + Math.cos(-Math.PI / 2 + i * Math.PI / 3) * r, 180 + Math.sin(-Math.PI / 2 + i * Math.PI / 3) * r];
@@ -30,7 +30,7 @@ export function radar(result) {
 }
 export function reportHTML(record) {
   const r = record.result;
-  return `<section class="diagnostic-result"><h1>Diagnóstico de madurez digital</h1><p class="lead">${escape(record.contact?.company_name || 'Tu negocio')}</p><h2>Lectura principal</h2><p>${escape(r.editorial?.summary || record.context || '')}</p>
+  return `<section class="diagnostic-result"><h1>Radiografía de un proceso</h1><p class="lead">${escape(record.contact?.company_name || 'Tu negocio')}</p><h2>Lectura principal</h2><p>${escape(r.editorial?.summary || record.context || '')}</p>
     <p>Este resultado se basa en la información que compartiste y orienta tus próximos pasos.</p><p class="field-note">Es una autoevaluación orientativa, no una auditoría. La escala va de 0 (No establecido) a 5 (Optimizado). Cada eje puede tener decimales porque promedia sus dos prácticas.</p>
     <div class="diagnostic-result-grid"><div class="card">${radar(r)}<p>${r.coverage} de 6 ejes evaluables con la información compartida.${r.coverage < 6 ? ' Los puntos sin datos no se dibujan ni se convierten en cero.' : ''}</p></div>
     <div class="card"><h2>Tu perfil digital</h2>${r.axes.map(a => `<div class="diagnostic-score"><strong>${escape(a.name)}</strong><span>${escape(scoreLabel(a.score))}</span></div>`).join('')}<p>Avanzar significa mejorar prácticas útiles para tu negocio, no comprar más herramientas.</p></div></div>
@@ -50,7 +50,7 @@ export async function makePDF(record) {
   const safe = value => Array.from(normalizePDF(value)).map(char => { try { regular.encodeText(char); return char; } catch { return '?'; } }).join('');
   const addPage = () => {
     page = pdf.addPage([595.28, 841.89]); y = 756;
-    page.drawText('Jorkcáceres  |  Diagnóstico digital', { x: margin, y: 803, size: 10, font: bold, color: ink });
+    page.drawText('Jorkcáceres  |  Radiografía de un proceso', { x: margin, y: 803, size: 10, font: bold, color: ink });
     page.drawLine({ start: { x: margin, y: 792 }, end: { x: margin + width, y: 792 }, thickness: .6, color: pale });
   };
   const wrap = (value, size = 11, strong = false, maxWidth = width) => {
@@ -111,7 +111,7 @@ export async function makePDF(record) {
 
   addPage();
   paragraph('TU PUNTO DE PARTIDA · MODELO ' + (record.result.version || ''), 9.5, true, ink, 5);
-  title('Diagnóstico de madurez digital');
+  title('Radiografía de un proceso');
   paragraph(record.contact?.company_name || 'Tu negocio', 13.5, true, textColor, 10);
   paragraph('Este resultado organiza la información que compartiste y orienta próximos pasos prácticos. Es una autoevaluación orientativa, no una auditoría.', 10.5, false, muted, 7);
   paragraph('Escala: 0 No establecido a 5 Optimizado. Cada eje puede tener decimales porque promedia sus dos prácticas.', 9.5, false, muted, 16);
@@ -149,11 +149,11 @@ export async function makePDF(record) {
   if (compared) {
     const changes = compared.compatible ? compared.rows.map(row => ({ label: row.name, text: (row.before === null ? 'Pendiente' : row.before.toFixed(1)) + ' a ' + (row.now === null ? 'Pendiente' : row.now.toFixed(1)) + ' · ' + (row.delta === null ? 'Sin comparación suficiente' : 'Diferencia: ' + (row.delta > 0 ? '+' : '') + row.delta.toFixed(1) + ' puntos') })) : [];
     const changesHeight = compared.compatible ? blockHeight('Cambios por eje', changes) : 70;
-    title('Respecto a tu evaluación anterior', changesHeight);
-    paragraph('Evaluación anterior: ' + new Date(record.previous.created_at).toLocaleDateString('es-CO'), 9.5, false, muted, 7);
+    title('Respecto a tu radiografía anterior', changesHeight);
+    paragraph('Radiografía anterior: ' + new Date(record.previous.created_at).toLocaleDateString('es-CO'), 9.5, false, muted, 7);
     if (compared.compatible) textBlock('Cambios por eje', changes); else paragraph('El negocio, la versión del modelo o la guía de decisión cambió. Por eso no calculamos diferencias automáticas.');
   }
-  paragraph('Referencia del diagnóstico: ' + (record.id || 'Vista de prueba'), 8.5, false, muted, 0);
+  paragraph('Referencia de la radiografía: ' + (record.id || 'Vista de prueba'), 8.5, false, muted, 0);
   const pages = pdf.getPages();
   pages.forEach((item, index) => item.drawText((index + 1) + ' / ' + pages.length + ' · Autoevaluación orientativa', { x: margin, y: 30, size: 9, font: regular, color: muted }));
   return pdf.save();
