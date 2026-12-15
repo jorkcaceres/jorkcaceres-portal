@@ -11,7 +11,7 @@ export function reportSchema() {
     process_name: str(100),
     owner: str(100),
     reading: grounded(450),
-    steps: list(obj({ step: str(140), who: str(70), tool: str(70), time: str(50), quote: str(240) }), 1, 8),
+    steps: list(obj({ step: str(140), who: str(70), tool: str(70), time: str(120), quote: str(240) }), 1, 8),
     bottleneck: obj({ where: str(180), cause_type: { type: 'string', enum: CAUSES }, explanation: grounded(380) }),
     improvements: list(obj({
       title: str(80), what: str(260), solution_type: { type: 'string', enum: SOLUTIONS },
@@ -45,8 +45,10 @@ export function validateReport(data, messages) {
   };
   // Un bloque con cifras solo es válido si cada cifra aparece en sus citas.
   const groundedText = (block, max, where) => {
-    const quotes = quotesOf(block, where), value = text(block.text, max, where), evidence = quotes.join(' ');
-    if (digits(value).some(n => !evidence.includes(n))) fail('cifra sin respaldo en ' + where);
+    const quotes = quotesOf(block, where), value = text(block.text, max, where);
+    // La cifra puede venir de otra frase de la persona (la lectura resume varios mensajes); lo que no
+    // se admite es una cifra que la persona nunca escribió.
+    if (digits(value).some(n => !everything.includes(n))) fail('cifra sin respaldo en ' + where);
     return { text: value, quotes };
   };
   // Las cifras de datos del proceso deben haber sido dichas por la persona.
@@ -59,7 +61,7 @@ export function validateReport(data, messages) {
   // Un paso sin cita literal que lo respalde no se muestra (el modelo suele rellenar con «por medir»
   // los pasos que la persona no describió). Si no queda ninguno respaldado, el informe no es válido.
   const steps = (Array.isArray(data.steps) ? data.steps : []).filter(item => isQuote(item?.quote)).map(item => {
-    return { step: fact(item.step, 140, 'steps.step', ''), who: fact(item.who, 70, 'steps.who'), tool: fact(item.tool, 70, 'steps.tool'), time: fact(item.time, 50, 'steps.time'), quote: item.quote.trim() };
+    return { step: fact(item.step, 140, 'steps.step', ''), who: fact(item.who, 70, 'steps.who'), tool: fact(item.tool, 70, 'steps.tool'), time: fact(item.time, 120, 'steps.time'), quote: item.quote.trim() };
   });
   if (!steps.length) fail('ningún paso respaldado por la conversación');
   if (steps.some(item => !item.step)) fail('pasos incompletos');

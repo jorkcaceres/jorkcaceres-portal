@@ -65,3 +65,10 @@ test('si ningún paso tiene respaldo, el informe se rechaza nombrando solo el ca
   const d = draftReport(); d.steps = d.steps.map(item => ({ ...item, quote: 'por medir' }));
   assert.throws(() => validateReport(d, messages), /ningún paso/);
 });
+
+test('una cifra de la lectura puede venir de otra frase de la persona, pero no de la nada', () => {
+  const d = draftReport(); d.reading.text = 'Tardas 2 horas por cotización.'; d.reading.quotes = [d.reading.quotes[0]];
+  const said = messages.filter(m => m.role === 'user').map(m => m.content).join(' ');
+  if (said.includes('2')) assert.doesNotThrow(() => validateReport(d, messages));
+  d.reading.text = 'Tardas 77 horas por cotización.'; assert.throws(() => validateReport(d, messages), /reading/);
+});
