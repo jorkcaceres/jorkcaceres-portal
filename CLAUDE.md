@@ -15,7 +15,7 @@ Instrucciones obligatorias para Claude en este repositorio. El estándar común 
 - Hostinger copia el repositorio completo al sitio. `.htaccess` bloquea carpetas de desarrollo (`supabase/`, `tests/`), documentación, configuración y archivos ocultos, y define las cabeceras de seguridad. Al agregar archivos o carpetas que no use el navegador, comprobar que queden bloqueados. Nunca incluir secretos ni datos personales.
 - Supabase: Auth, base de datos, Storage privado y Edge Functions (`supabase/functions/`). Usar solo el conector. El despliegue de GitHub no aplica SQL ni publica funciones: coordinar base de datos → funciones → frontend.
 - Cloudflare Turnstile protege formularios públicos y acceso; `submit-csat` valida token, origen, dominio y campos.
-- El diagnóstico digital (`supabase/functions/digital-diagnostic`) usa la API de OpenAI en producción con el secreto `OPENAI_API_KEY`. No cambiar el proveedor del modelo sin aprobación explícita y pruebas del recorrido completo.
+- La Radiografía de un proceso (antes «Diagnóstico digital»; función `supabase/functions/digital-diagnostic`, rutas y tablas conservan el nombre técnico) usa la API de OpenAI en producción con el secreto `OPENAI_API_KEY`. No cambiar el proveedor del modelo sin aprobación explícita y pruebas del recorrido completo.
 
 ## Ramas y publicación
 
@@ -36,4 +36,5 @@ Instrucciones obligatorias para Claude en este repositorio. El estándar común 
 
 ## Pendiente conocido
 
-- `tests/editorial.test.js` y `tests/endpoint.test.js` tienen 3 pruebas desactualizadas frente al diagnóstico vigente (pruebas de septiembre, código de octubre). Actualizarlas antes del próximo cambio del diagnóstico.
+- `tests/editorial.test.js` y `tests/endpoint.test.js` tienen 3 pruebas desactualizadas frente al diagnóstico vigente (pruebas de septiembre, código de octubre). Actualizarlas antes de cambiar el modelo de la Radiografía de un proceso.
+- Nombre del módulo: usar «Radiografía de un proceso» en toda comunicación visible. El modelo de seis ejes sigue activo hasta cargar la nueva guía desde Configuraciones; la etiqueta «6 Ejes» y la lectura «autoevaluación orientativa» se retiran con ese cambio.

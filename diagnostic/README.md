@@ -1,4 +1,6 @@
-# Diagnóstico digital V1
+# Radiografía de un proceso (antes Diagnóstico digital V1)
+
+> **Transición (diciembre de 2026).** Desde `f995fc3` toda la comunicación visible dice «Radiografía de un proceso». Este documento describe el motor actual, que aún conserva el modelo de seis ejes; se reescribirá cuando se cargue la nueva guía de análisis y respuesta desde Configuraciones. Se conservan los nombres técnicos (`#diagnostico`, `#diagnosticos`, `#admin-diagnosticos`, tablas `digital_diagnostic*`, función `digital-diagnostic`, carpeta `diagnostic/`). Los diagnósticos anteriores se eliminaron con autorización del propietario. Las referencias de abajo a «diagnóstico» y «evaluación» son el nombre técnico anterior.
 
 ## Producto
 
