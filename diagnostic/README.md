@@ -1,70 +1,41 @@
-# Radiografía de un proceso (antes Diagnóstico digital V1)
+# Radiografía de un proceso (v2.0.0)
 
-> **Transición (diciembre de 2026).** Desde `f995fc3` toda la comunicación visible dice «Radiografía de un proceso». Este documento describe el motor actual, que aún conserva el modelo de seis ejes; se reescribirá cuando se cargue la nueva guía de análisis y respuesta desde Configuraciones. Se conservan los nombres técnicos (`#diagnostico`, `#diagnosticos`, `#admin-diagnosticos`, tablas `digital_diagnostic*`, función `digital-diagnostic`, carpeta `diagnostic/`). Los diagnósticos anteriores se eliminaron con autorización del propietario. Las referencias de abajo a «diagnóstico» y «evaluación» son el nombre técnico anterior.
+Reemplaza al antiguo «Diagnóstico digital» de seis ejes. Analiza **un solo proceso** con la persona responsable y entrega un informe de máximo dos páginas. Los nombres técnicos se conservan: rutas `#diagnostico`, `#diagnosticos`, `#admin-diagnosticos`; tablas `digital_diagnostic*`; función `digital-diagnostic`; carpeta `diagnostic/`.
 
 ## Producto
 
-Dos entradas: `#diagnostico` público con exactamente nombre, apellido, correo, teléfono y empresa; cliente autenticado con datos consultados en servidor, sin formulario repetido. Chat de texto, seis ejes, una aclaración por eje, revisión final y hasta dos correcciones de tema. Sin archivos ni voz.
+- Dos entradas: público (`#diagnostico`, con nombre, apellido, correo, teléfono y empresa, protegido con Turnstile) y cliente autenticado (datos consultados en servidor).
+- Chat de texto sobre un proceso. Sin archivos ni voz.
+- La conversación se cierra sola cuando se conocen proceso, pasos y dónde se atora (o a las 12 respuestas). Tras 3 respuestas la persona puede generar el informe con lo contado.
+- `#diagnosticos` es el historial privado; `#admin-diagnosticos`, la consulta administrativa. No hay comparación entre radiografías.
 
-`#diagnosticos` muestra historial privado. `#admin-diagnosticos` permite consulta administrativa. La comparación toma la evaluación anterior del mismo correo y solo calcula diferencias cuando coinciden negocio y versión. No equipara cambios declarados con mejoras verificadas.
+## Quién decide qué
 
-La asociación por correo normaliza espacios y mayúsculas, ocurre al insertar el informe y cuando se crea o actualiza el cliente. Correos ambiguos no se asocian automáticamente. Escribir un correo conocido no permite leer el historial.
+- **Configuraciones** (tabla `diagnostic_settings`): la *guía de análisis* (qué preguntar, cómo reconstruir el mapa, causas, mejoras, línea base, reglas de evidencia) y la *guía de respuesta* (forma y estilo del informe). Cada sesión conserva la versión con la que empezó.
+- **Código** (`model.js`, `editorial.js`, función): solo la forma de los datos y los límites. Siete datos mínimos (`INFO_ITEMS`), tres obligatorios (proceso, pasos, dónde se atora), causas y tipos de solución permitidos, esfuerzo e impacto (bajo/medio/alto), máximo de respuestas.
+- Cambiar el contenido metodológico no requiere desplegar. Cambiar la estructura del informe (secciones, campos) sí: `editorial.js`, `report.js` y la función.
 
-## Modelo y alcance
+## Informe
 
-`model.js` contiene doce criterios y cinco afirmaciones incrementales por criterio; la ausencia explícita del primer nivel equivale a cero. La IA interpreta si cada afirmación está respaldada (sí/no/desconocido) y aporta citas literales. El servidor comprueba que las citas existen en los mensajes del usuario y solo admite evidencia afirmativa para aumentar niveles. El motor requiere niveles consecutivos; falta de información no equivale a cero.
+Lectura principal, mapa del proceso (hasta 8 pasos con responsable, herramienta y tiempo), dónde se atora y su causa, tres mejoras (tipo de solución, esfuerzo, impacto), línea base, victoria rápida de la semana, lo que falta por medir, siguiente paso opcional y cierre. Sin ejes, puntajes ni radar. El PDF cabe en dos páginas aun con todos los campos al máximo (prueba incluida).
 
-La puntuación de cada eje es la media de sus dos criterios cuando están cubiertos. No se produce un promedio global. El radar incompleto conserva únicamente los puntos conocidos. Los ejes prioritarios y el alcance de soporte parten de reglas versionadas. La redacción de acciones se adapta a la conversación; no modifica notas ni soporte. El objetivo declarado orienta el orden y la ausencia explícita de protección conserva prioridad.
+## Respaldo de lo dicho
 
-Las reglas son reproducibles para la misma evidencia estructurada. La interpretación de lenguaje natural sigue siendo probabilística; requiere más validación con empresas reales. El usuario prepara y revisa la explicación redactada antes de confirmar; las citas originales permanecen como respaldo interno. No es una auditoría ni certificación COBIT. Los 5–10 minutos son una meta de diseño, pendiente de validación con usuarios.
+Una llamada redacta el informe y otra lo revisa. El servidor comprueba que cada cita exista en los mensajes de la persona y que las cifras de los datos del proceso las haya dicho ella. Lo no dicho queda «por medir». El siguiente paso no admite precios ni ofertas. Si la validación falla, se conserva la conversación y se puede reintentar.
 
 ## Arquitectura y despliegue
 
-- Frontend estático: `ui.js`, `report.js`, `styles.css`. Integrado en el router del portal.
-- PDF local vectorial, sin enviar el informe a un servicio externo. `vendor/pdf-lib.js` es pdf-lib 1.17.1 con licencia incluida.
-- Supabase: aplicar `supabase/diagnostics.sql` una vez (registrado como migración `digital_diagnostic_v1`). Tablas aditivas, sin cambios a datos de módulos existentes.
-- Función `digital-diagnostic`: fuente en `supabase/functions/digital-diagnostic/index.ts`. El despliegue empaqueta ese archivo como `index.ts` y `diagnostic/model.js` como `model.js`, cambiando SOLO el import relativo a `./model.js`. También empaquetar `diagnostic/editorial.js` como `editorial.js` y ajustar ese import. Mantener los tres sincronizados.
-- La función permite visitantes (`verify_jwt=false`); valida origen y Turnstile para inicio público. Para clientes valida el JWT con `auth.getUser`, la pertenencia y el acceso activo. Acciones posteriores requieren secreto aleatorio de sesión; las sesiones privadas exigen también el usuario original.
-- Secretos: `OPENAI_API_KEY` obligatorio, `TURNSTILE_SECRET_KEY` ya utilizado por el portal. No guardar valores en Git ni en JavaScript público.
-- Modelo predeterminado: `gpt-4.1-2025-04-14`. `DIAGNOSTIC_MODEL` permite cambiarlo solo después de verificar compatibilidad y pruebas. La API usa Responses, salida JSON estructurada y `store:false`.
-- `DIAGNOSTIC_ORIGIN` opcional, predeterminado `https://portal.jorkcaceres.com`. El hostname de Turnstile debe coincidir.
-- `DIAGNOSTIC_DAILY_LIMIT` opcional: 25 nuevos diagnósticos/día por defecto. Cinco por correo, 500 llamadas globales/día, 40 por sesión (32 para interpretación de respuestas), máximo 18 respuestas. Son límites de actividad, no una garantía de coste monetario. Configurar también el control de gasto de la cuenta OpenAI.
-
-No se registra el contenido de las respuestas del proveedor en errores o consola. Los errores incluyen únicamente un código operativo y un mensaje seguro. No se realizan envíos de correo ni WhatsApp: son enlaces voluntarios.
+- Frontend estático: `ui.js`, `report.js`, `styles.css`; PDF local con `vendor/pdf-lib.js` (1.17.1, licencia incluida).
+- Función `digital-diagnostic` (`verify_jwt=false`): empaquetar `index.ts` cambiando los imports a `./model.js` y `./editorial.js`, junto con `diagnostic/model.js` y `diagnostic/editorial.js`. Mantener los tres sincronizados. Valida origen y Turnstile en el inicio público; para clientes valida el JWT, la pertenencia y el acceso activo. Las acciones posteriores requieren el secreto de sesión.
+- Acciones: `start`, `message`, `wrapup`, `prepare`, `verify`, `finish`, `resume`, `feedback`.
+- Secretos: `OPENAI_API_KEY` y `TURNSTILE_SECRET_KEY`; nunca en Git. Modelo `gpt-4.1-2025-04-14` (`DIAGNOSTIC_MODEL` solo tras pruebas). Responses API, salida JSON estructurada, `store:false`. `DIAGNOSTIC_ORIGIN` y `DIAGNOSTIC_DAILY_LIMIT` (25 nuevas por día) opcionales.
+- Límites de actividad: 5 por correo y 25 globales al día al iniciar; 500 llamadas globales al día; 40 por sesión (32 en la conversación); máximo 18 respuestas. No garantizan el coste: configurar también el control de gasto de OpenAI.
+- Base de datos sin cambios respecto de V1 (`supabase/diagnostics.sql`, `feedback.sql`, `diagnostic_settings.sql`). Los informes guardan `result.report`; los registros del formato anterior (con `axes`) no se pueden abrir y se eliminaron.
 
 ## Acceso y conservación
 
-RLS: informes solo para el cliente asociado con acceso activo o administrador. Los navegadores no pueden crear/modificar informes ni leer tablas de sesiones/cuotas. El secreto de sesión se conserva solo en sessionStorage y su hash en servidor, nunca en URLs. Se valida una reserva atómica para evitar respuestas simultáneas y se deduplican solicitudes de reintento.
-
-Las sesiones son accesibles durante 24 horas. Este vencimiento no borra automáticamente los datos. Se conservan informes para historial; falta definir con el propietario una política definitiva de retención/limpieza de conversaciones antes de escalar el uso. No se presume consentimiento de marketing.
+RLS: informes solo para el cliente asociado con acceso activo o administrador. Los navegadores no crean ni modifican informes ni leen sesiones o cuotas. El secreto de sesión vive en `sessionStorage` y su hash en servidor. Las sesiones se pueden usar 24 horas, pero ese vencimiento no borra datos; falta definir con el propietario la política de retención de conversaciones.
 
 ## Verificación
 
-Con Node 24: `node --test tests/diagnostic.test.js tests/endpoint.test.js` y `node --check app.js`.
-
-`tests/browser.mjs`: navegador Edge sin ventana, datos ficticios, proveedor y Supabase simulados. Requiere Playwright; puede localizarse mediante `DIAGNOSTIC_PLAYWRIGHT`. Comprueba formulario de cinco campos, entrada autenticada sin formulario, conversación, reintento, revisión, radar, PDF y lista vacía en escritorio y móvil. Salidas en `output/qa/`, excluidas de Git.
-
-`tests/access.sql`: pruebas transaccionales con ROLLBACK de asociación tardía, normalización de correo, RLS entre clientes, revocación, administrador y cuota. No genera correos ni deja clientes ficticios.
-
-`tests/live.mjs`: prueba optativa que consume API usando una sesión QA temporal previamente creada desde servidor; no se ejecuta con `npm test`. Verifica conversación/interpretación/guardado reales, pero no sustituye la comprobación del formulario público con Turnstile. El fixture se debe borrar después de la prueba.
-
-Antes de publicar: repetir pruebas tras cambios, comprobar migración y función, verificar móvil/PDF, hacer un diagnóstico público real y uno autenticado con cuentas autorizadas. Nunca presentar una simulación de navegador como prueba real del proveedor o del CAPTCHA.
-
-## Referencias
-
-- https://developers.openai.com/api/docs/guides/structured-outputs
-- https://developers.openai.com/api/docs/models/gpt-4.1
-- https://supabase.com/docs/guides/functions/auth
-- https://supabase.com/docs/guides/functions/secrets
-
-## Iteración 1.1.0
-
-- Conserva hexágono, formulario y estructura de resultados. Estilo nuevo limitado al contenedor `.diagnostic-conversation`; buzón disponible desde una sesión validada hasta su resultado.
-- `prepare` genera resumen, explicación por criterio y propuestas con referencias a citas del usuario. Una segunda llamada revisa y corrige hechos no respaldados, negaciones, causalidad y recomendaciones que desconozcan herramientas existentes. Se validan citas literales y cifras antes de guardar. Esto reduce errores, pero no garantiza infalibilidad semántica: mantener revisión humana y evaluación de casos reales.
-- Evidencia original en facts y mensajes; redacción en result.editorial; no recalcular ni modificar informes históricos. Conversaciones abiertas con modelo anterior requieren iniciar una nueva; los informes completos siguen accesibles.
-- `feedback` exige secreto de sesión, vigencia y autorización del propietario si es privada. Cinco envíos por sesión/día, 200 globales/día; requestId evita duplicar reintentos. El contacto viene del servidor. No envía emails ni campañas.
-- `supabase/feedback.sql` aplicado como `diagnostic_feedback_v1`. Solo administración lee sugerencias y actualiza status. No puede modificar mensaje/contacto desde el cliente. Ruta `#admin-sugerencias`, últimas 100 entradas.
-- Las sugerencias no entrenan ni modifican automáticamente el modelo. Deben revisarse y convertirse en casos de evaluación antes de cambiar reglas.
-- Preparar el informe añade dos llamadas de IA y puede tardar más que una respuesta de chat. Se reservan cuotas antes de invocar y se conserva la conversación si falla.
-- Verificación de esta iteración: tests unitarios y endpoint simulados; RLS real con ROLLBACK; revisión de UI mediante CUA con datos ficticios en escritorio/móvil; prueba del proveedor real en sesión QA temporal. CAPTCHA y login real no se simulan como prueba productiva.
-
+`npm test` (modelo, validación, informe, PDF y endpoint con proveedor y base simulados) y `npm run check`. `tests/access.sql` prueba RLS con ROLLBACK. `tests/browser.mjs` y `tests/live.mjs` pertenecen al modelo anterior y están desactualizados. Una simulación nunca sustituye una radiografía real de punta a punta (público con Turnstile y autenticado).

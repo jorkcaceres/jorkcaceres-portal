@@ -36,5 +36,5 @@ Instrucciones obligatorias para Claude en este repositorio. El estándar común 
 
 ## Pendiente conocido
 
-- `tests/editorial.test.js` y `tests/endpoint.test.js` tienen 3 pruebas desactualizadas frente al diagnóstico vigente (pruebas de septiembre, código de octubre). Actualizarlas antes de cambiar el modelo de la Radiografía de un proceso.
-- Nombre del módulo: usar «Radiografía de un proceso» en toda comunicación visible. El modelo de seis ejes sigue activo hasta cargar la nueva guía desde Configuraciones; la etiqueta «6 Ejes» y la lectura «autoevaluación orientativa» se retiran con ese cambio.
+- `tests/browser.mjs` y `tests/live.mjs` son del modelo anterior (seis ejes) y no se ejecutan con `npm test`; actualizarlos antes de usarlos.
+- Nombre del módulo: usar «Radiografía de un proceso» en toda comunicación visible. La metodología se edita en Configuraciones; la estructura del informe está en `diagnostic/editorial.js`, `diagnostic/report.js` y la función (ver `diagnostic/README.md`).
