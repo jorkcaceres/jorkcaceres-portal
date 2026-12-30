@@ -46,3 +46,17 @@
 .diagnostic-compose .hint-touch{display:none}
 .diagnostic-compose .diagnostic-actions{margin:4px 0 0}
 @media (pointer:coarse){.diagnostic-compose .hint-keys{display:none}.diagnostic-compose .hint-touch{display:inline}}
+
+/* Identidad unificada con el resto del portal */
+.diagnostic-tags { margin: 18px 0 0; gap: 8px; }
+.diagnostic-tags span { padding: 4px 11px; border: 1px solid #d6d8d2; background: transparent; color: #4a4d52; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+.diagnostic-conversation { border-radius: 18px; border-color: var(--line, #dfe1dc); box-shadow: none; }
+.diagnostic-chat { border-radius: 14px; }
+.diagnostic-avatar { border-radius: 50%; }
+.diagnostic-conversation .diagnostic-compose { border-radius: 14px; }
+.diagnostic-compose .diagnostic-composer { border-radius: 14px; border-width: 1px; }
+.diagnostic-page .card { border-radius: 18px; }
+.diagnostic-known li { padding: 4px 11px; font-size: .8rem; }
+.diagnostic-actions .button, .diagnostic-entry .button { justify-content: center; }
+@media (max-width: 700px) { .diagnostic-actions .button { width: 100%; justify-content: center; } }
+.diagnostic-phone legend { padding: 0; }
