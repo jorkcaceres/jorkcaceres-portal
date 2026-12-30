@@ -324,6 +324,7 @@ function runAdminSearch(event, section) {
 }
 function clearAdminSearch(section) { state.search[section] = ''; state[searchPageKeys[section]] = 1; searchViews[section](); }
 const emptySearchMessage = (section, fallback) => state.search[section] ? `<div class="empty">No hay resultados para «${esc(state.search[section])}».</div>` : `<div class="empty">${fallback}</div>`;
+// El constructor de consultas de Supabase es «thenable»: una función async que lo devuelva lo ejecuta. Se devuelve dentro de un objeto.
 async function applyServerSearch(query, term, columns, clientColumn = null) {
   for (const word of searchWords(term)) {
     const parts = columns.map(column => `${column}.ilike.%${word}%`);
@@ -333,7 +334,7 @@ async function applyServerSearch(query, term, columns, clientColumn = null) {
     }
     query = query.or(parts.join(','));
   }
-  return query;
+  return { query };
 }
 
 function adminModuleShell(section, title, description, body) {
@@ -349,7 +350,7 @@ async function adminClientsView() {
   const from = (state.clientPage - 1) * pageSize;
   let query = supabase.from('clients').select('*', { count: 'exact' }).order('created_at', { ascending: false });
   if (filter !== 'todos') query = query.eq('status', filter);
-  query = await applyServerSearch(query, state.search.clientes, ['first_name', 'last_name', 'email', 'company_name', 'phone']);
+  ({ query } = await applyServerSearch(query, state.search.clientes, ['first_name', 'last_name', 'email', 'company_name', 'phone']));
   const { data, error, count } = await query.range(from, from + pageSize - 1);
   if (error) return dataError('Clientes', error);
   state.clients = new Map(data.map(client => [client.id, client]));
@@ -637,7 +638,7 @@ async function adminProjectsView() {
   const from = (state.projectPage - 1) * pageSize;
   let query = supabase.from('projects').select('*, clients(first_name,last_name,company_name)', { count: 'exact' }).order('project_date', { ascending: false });
   if (filter !== 'todos') query = query.eq('status', filter);
-  query = await applyServerSearch(query, state.search.proyectos, ['code', 'title', 'service', 'observations'], 'client_id');
+  ({ query } = await applyServerSearch(query, state.search.proyectos, ['code', 'title', 'service', 'observations'], 'client_id'));
   const { data, error, count } = await query.range(from, from + pageSize - 1);
   if (error) return dataError('Proyectos', error);
   state.projects = new Map(data.map(project => [project.id, project]));
@@ -713,7 +714,7 @@ async function adminServicesView() {
     if (filter === 'activo' || filter === 'inactivo') query = query.eq('active', filter === 'activo');
     if (filter === 'vencido') query = query.eq('service_renewals.status', 'programado').lt('service_renewals.renewal_date', colombiaToday());
     if (filter === 'proximo_vencer') query = query.eq('active', true).eq('service_renewals.status', 'programado').gte('service_renewals.renewal_date', colombiaToday()).lte('service_renewals.renewal_date', colombiaDateAfter(alertDays));
-    query = await applyServerSearch(query, state.search.servicios, ['name', 'observations'], 'client_id');
+    ({ query } = await applyServerSearch(query, state.search.servicios, ['name', 'observations'], 'client_id'));
     const { data, error, count } = await query.range(from, from + pageSize - 1);
     if (error) return dataError('Servicios', error);
     state.clientServices = new Map(data.map(service => [service.id, service]));
