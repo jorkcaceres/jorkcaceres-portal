@@ -60,3 +60,4 @@
 .diagnostic-actions .button, .diagnostic-entry .button { justify-content: center; }
 @media (max-width: 700px) { .diagnostic-actions .button { width: 100%; justify-content: center; } }
 .diagnostic-phone legend { padding: 0; }
+.diagnostic-page .acard-head h2, .diagnostic-page .acard h2 { margin: 0; }
