@@ -1,11 +1,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 
-import { createDiagnostic } from './diagnostic/ui.js?v=2.0.5';
+import { createDiagnostic } from './diagnostic/ui.js?v=2.0.6';
 
 const app = document.querySelector('#app');
 const logo = 'assets/jorkcaceres-horizontal-negro.png';
 const supabase = createClient('https://zfzsigdyycgaqvbauffk.supabase.co', 'sb_publishable_K5khETTDgbkAmAOeiDg2Tw_gKfdxBeq');
-const state = { session: null, profile: null, clientPage: 1, projectPage: 1, paymentPage: 1, servicePage: 1, surveyPage: 1, search: { clientes: '', proyectos: '', servicios: '', pagos: '', encuestas: '' }, clientFilter: null, projectFilter: null, serviceFilter: null, paymentFilter: null, clients: new Map(), projects: new Map(), payments: new Map(), clientServices: new Map(), portalSettings: null, diagnosticSettings: null, services: [], paymentTypes: [], recurrences: [] };
+const state = { session: null, profile: null, clientPage: 1, projectPage: 1, paymentPage: 1, servicePage: 1, surveyPage: 1, search: { clientes: '', proyectos: '', servicios: '', pagos: '', encuestas: '', radiografias: '', sugerencias: '' }, clientFilter: null, projectFilter: null, serviceFilter: null, paymentFilter: null, clients: new Map(), projects: new Map(), payments: new Map(), clientServices: new Map(), portalSettings: null, diagnosticSettings: null, services: [], paymentTypes: [], recurrences: [] };
 const privateRoutes = new Set(['inicio', 'proyectos', 'servicios', 'encuestas', 'admin', 'admin-clientes', 'admin-proyectos', 'admin-servicios', 'admin-pagos', 'admin-encuestas', 'admin-portal', 'diagnosticos', 'admin-diagnosticos', 'admin-sugerencias']);
 const helpUrl = 'https://wa.me/573243062809?text=Hola%2C+vengo+del+portal+de+Jorkc%C3%A1ceres.';
 const turnstileSiteKey = '0x4AAAAAAEWb66YwTWh3cmmT';
@@ -106,7 +106,7 @@ async function loadDiagnosticSettings(force = false) {
   return data;
 }
 
-function loading(title) { app.innerHTML = `${header()}<main class="page"><p class="eyebrow">Portal</p><h1>${title}</h1><p class="lead">Cargando tu información…</p></main>${footer()}`; }
+function loading(title) { if (document.activeElement?.closest?.('.search-field')) return; app.innerHTML = `${header()}<main class="page"><p class="eyebrow">Portal</p><h1>${title}</h1><p class="lead">Cargando tu información…</p></main>${footer()}`; }
 function dataError(title, error) { app.innerHTML = `${header()}<main class="page"><p class="eyebrow">Portal</p><h1>${title}</h1><div class="notice">No fue posible cargar la información: ${esc(errorText(error))}</div></main>${footer()}`; }
 function startActivity(message = 'Cargando…') { activityCount += 1; let indicator = document.querySelector('#activity-indicator'); if (!indicator) { document.body.insertAdjacentHTML('beforeend', '<div id="activity-indicator" class="activity-indicator" role="status" aria-live="polite"><span></span><strong></strong></div>'); indicator = document.querySelector('#activity-indicator'); } indicator.querySelector('strong').textContent = message; }
 function finishActivity() { activityCount = Math.max(0, activityCount - 1); if (activityCount === 0) document.querySelector('#activity-indicator')?.remove(); }
@@ -307,22 +307,75 @@ async function adminView() {
   } catch (error) { dataError('Panorama', error); }
 }
 
-const searchViews = { clientes: () => adminClientsView(), proyectos: () => adminProjectsView(), servicios: () => adminServicesView(), pagos: () => adminPaymentsView(), encuestas: () => adminSurveysView() };
+const searchViews = { clientes: () => adminClientsView(), proyectos: () => adminProjectsView(), servicios: () => adminServicesView(), pagos: () => adminPaymentsView(), encuestas: () => adminSurveysView(), radiografias: () => diagnostic.history(true), sugerencias: () => diagnostic.suggestions() };
 const searchPageKeys = { clientes: 'clientPage', proyectos: 'projectPage', servicios: 'servicePage', pagos: 'paymentPage', encuestas: 'surveyPage' };
 const searchWords = (term = '') => String(term).replace(/[,()%*\\"']/g, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 6);
 const normalizeText = (value = '') => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const matchesSearch = (term, ...values) => { const haystack = normalizeText(values.join(' ')); return searchWords(term).every(word => haystack.includes(normalizeText(word))); };
-function searchBox(section, placeholder) {
-  const value = state.search[section] || '';
-  return `<form class="search-box" role="search" onsubmit="runAdminSearch(event, '${section}')"><label class="filter-select"><span>Buscar</span><input name="term" type="search" value="${esc(value)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" maxlength="80" autocomplete="off"></label><button type="submit" class="button small primary">Buscar<span class="circle">${arrowIcon}</span></button>${value ? `<button type="button" class="button small secondary" onclick="clearAdminSearch('${section}')">Limpiar<span class="circle">${arrowIcon}</span></button>` : ''}</form>`;
+const svgIcon = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+const ic = {
+  search: svgIcon('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  close: svgIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
+  plus: svgIcon('<path d="M12 5v14M5 12h14"/>'),
+  chevron: svgIcon('<path d="m6 9 6 6 6-6"/>'),
+  more: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  mail: svgIcon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+  phone: svgIcon('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>'),
+  folder: svgIcon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'),
+  repeat: svgIcon('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'),
+  wallet: svgIcon('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/>'),
+  star: svgIcon('<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8Z"/>'),
+  pulse: svgIcon('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
+  message: svgIcon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>'),
+  calendar: svgIcon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  tag: svgIcon('<path d="M3 12V4h8l10 10-8 8Z"/><circle cx="7.5" cy="8.5" r="1.2"/>'),
+  user: svgIcon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
+};
+const initials = (...parts) => parts.map(part => String(part || '').trim()[0] || '').join('').slice(0, 2).toUpperCase() || '·';
+const chipKind = cls => cls === 'progress' ? 'warn' : cls === 'cancelled' ? 'off' : '';
+const abtn = (label, action, kind = 'secondary') => `<button type="button" class="abtn ${kind}" onclick="${action}">${label}</button>`;
+const abtnLink = (label, href, kind = 'secondary') => `<a class="abtn ${kind}" href="${href}">${label}</a>`;
+const createButton = (label, action) => `<button type="button" class="abtn primary" onclick="${action}">${ic.plus}${label}</button>`;
+function filterSelect(label, handler, options, current) {
+  return `<label class="select-field"><select aria-label="${esc(label)}" onchange="${handler}(this.value)">${options.map(([value, text]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${text}</option>`).join('')}</select>${ic.chevron}</label>`;
 }
-function runAdminSearch(event, section) {
-  event.preventDefault();
-  state.search[section] = String(new FormData(event.target).get('term') || '').trim().slice(0, 80);
-  state[searchPageKeys[section]] = 1;
+function adminToolbar(section, placeholder, { filter = '', create = '' } = {}) {
+  const value = state.search[section] || '';
+  return `<div class="admin-toolbar"><form class="search-field" role="search" onsubmit="runAdminSearch(event, '${section}')">${ic.search}<input type="search" name="term" value="${esc(value)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" oninput="queueAdminSearch(this, '${section}')" maxlength="80" autocomplete="off">${value ? `<button type="button" class="search-clear" aria-label="Limpiar búsqueda" onclick="clearAdminSearch('${section}')">${ic.close}</button>` : ''}</form>${filter || create ? `<div class="toolbar-row">${filter}${create}</div>` : ''}</div>`;
+}
+function adminCard({ avatar, title, subtitle = '', chips = [], meta = [], actions = '' }) {
+  const chipHtml = chips.filter(Boolean).map(([label, kind = '']) => `<span class="chip ${kind}">${esc(label)}</span>`).join('');
+  const metaHtml = meta.filter(Boolean).map(([icon, text, href = '', cls = '']) => href
+    ? `<a class="meta-line ${cls}" href="${esc(href)}">${ic[icon] || ''}<span>${esc(text)}</span></a>`
+    : `<div class="meta-line ${cls}">${ic[icon] || ''}<span>${esc(text)}</span></div>`).join('');
+  return `<article class="acard"><div class="acard-main"><div class="acard-avatar" aria-hidden="true">${avatar}</div><div class="acard-body"><div class="acard-head"><h2>${esc(title)}</h2>${chipHtml}</div>${subtitle ? `<p class="acard-sub">${esc(subtitle)}</p>` : ''}${metaHtml ? `<div class="acard-meta">${metaHtml}</div>` : ''}</div></div>${actions ? `<div class="acard-actions">${actions}</div>` : ''}</article>`;
+}
+function actionMenu(id, items) {
+  return `<div class="amenu"><button type="button" class="amenu-btn" aria-label="Más acciones" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(event, '${id}')">${ic.more}</button><div class="amenu-list" id="${id}" role="menu" hidden>${items.map(item => `<button type="button" role="menuitem" class="${item.danger ? 'danger' : ''}" onclick="closeActionMenus(); ${item.action}">${item.label}</button>`).join('')}</div></div>`;
+}
+function closeActionMenus() {
+  document.querySelectorAll('.amenu-list:not([hidden])').forEach(menu => { menu.hidden = true; menu.parentElement.querySelector('.amenu-btn')?.setAttribute('aria-expanded', 'false'); });
+}
+function toggleActionMenu(event, id) {
+  event.stopPropagation();
+  const menu = document.getElementById(id);
+  const willOpen = menu?.hidden;
+  closeActionMenus();
+  if (menu && willOpen) { menu.hidden = false; menu.parentElement.querySelector('.amenu-btn')?.setAttribute('aria-expanded', 'true'); }
+}
+document.addEventListener('click', event => { if (!event.target.closest?.('.amenu')) closeActionMenus(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') closeActionMenus(); });
+let searchTimer;
+function applyAdminSearch(section, value) {
+  const term = String(value || '').trim().slice(0, 80);
+  if (term === state.search[section]) return;
+  state.search[section] = term;
+  if (searchPageKeys[section]) state[searchPageKeys[section]] = 1;
   searchViews[section]();
 }
-function clearAdminSearch(section) { state.search[section] = ''; state[searchPageKeys[section]] = 1; searchViews[section](); }
+function queueAdminSearch(input, section) { clearTimeout(searchTimer); searchTimer = setTimeout(() => applyAdminSearch(section, input.value), 350); }
+function runAdminSearch(event, section) { event.preventDefault(); clearTimeout(searchTimer); applyAdminSearch(section, new FormData(event.target).get('term')); }
+function clearAdminSearch(section) { clearTimeout(searchTimer); state.focusSearch = true; applyAdminSearch(section, ''); }
 const emptySearchMessage = (section, fallback) => state.search[section] ? `<div class="empty">No hay resultados para «${esc(state.search[section])}».</div>` : `<div class="empty">${fallback}</div>`;
 // El constructor de consultas de Supabase es «thenable»: una función async que lo devuelva lo ejecuta. Se devuelve dentro de un objeto.
 async function applyServerSearch(query, term, columns, clientColumn = null) {
@@ -338,7 +391,17 @@ async function applyServerSearch(query, term, columns, clientColumn = null) {
 }
 
 function adminModuleShell(section, title, description, body) {
+  const previous = document.querySelector('.search-field input');
+  const hadFocus = (previous && document.activeElement === previous) || state.focusSearch;
+  const typed = previous?.value;
+  state.focusSearch = false;
   app.innerHTML = `${header()}<main class="page admin-page">${breadcrumbs([{ label: 'Administración', href: '#admin' }, { label: title }])}<h1>${title}</h1><p class="lead">${description}</p>${adminNav(section)}${body}</main>${footer()}`;
+  if (!hadFocus) return;
+  const input = document.querySelector('.search-field input');
+  if (!input) return;
+  if (typed !== undefined && document.activeElement !== input && previous) input.value = typed;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
 }
 
 async function adminClientsView() {
@@ -357,19 +420,29 @@ async function adminClientsView() {
   const totalPages = Math.max(1, Math.ceil((count || 0) / pageSize));
   if (state.clientPage > totalPages) { state.clientPage = totalPages; return adminClientsView(); }
   const list = data.length ? `<section class="admin-list">${data.map(clientCard).join('')}</section>${pagination(totalPages)}` : emptySearchMessage('clientes', 'Aún no hay clientes registrados.');
-  const body = `<div class="admin-module-actions">${btn('Crear cliente', 'showClientForm()', 'primary')}${searchBox('clientes', 'Nombre, empresa, correo o teléfono')}<label class="filter-select"><span>Filtrar por estado</span><select aria-label="Filtrar clientes por estado" onchange="changeClientFilter(this.value)"><option value="todos" ${filter === 'todos' ? 'selected' : ''}>Mostrar todo</option><option value="activo" ${filter === 'activo' ? 'selected' : ''}>Activos</option><option value="inactivo" ${filter === 'inactivo' ? 'selected' : ''}>Inactivos</option></select></label></div>${list}`;
+  const body = `${adminToolbar('clientes', 'Nombre, empresa, correo o teléfono', { filter: filterSelect('Filtrar clientes por estado', 'changeClientFilter', [['todos', 'Todos'], ['activo', 'Activos'], ['inactivo', 'Inactivos']], filter), create: createButton('Crear cliente', 'showClientForm()') })}${list}`;
   adminModuleShell('clientes', 'Clientes', 'Consulta los contactos y clientes con información registrada en el portal.', body);
 }
 
 function clientCard(client) {
   const hasAccess = client.portal_access === true;
   const isActive = client.status !== 'inactivo';
-  const accessLabel = hasAccess ? (isActive ? 'Con acceso al portal' : 'Acceso inactivo') : 'Contacto';
-  const accessAction = hasAccess
-    ? (isActive ? btn('Inactivar usuario', `confirmClientAction('${client.id}', 'deactivate_access')`, 'small secondary') : btn('Reactivar usuario', `confirmClientAction('${client.id}', 'reactivate_access')`, 'small'))
-    : btn('Conceder acceso', `confirmClientAction('${client.id}', 'grant_access')`, 'small');
-  const passwordAction = hasAccess ? btn('Restablecer contraseña', `confirmClientAction('${client.id}', 'reset_password')`, 'small secondary') : '';
-  return `<article class="admin-list-card client-list-card"><div><p class="eyebrow">${accessLabel}</p><h2>${esc(`${client.first_name} ${client.last_name}`)}</h2><p>${esc(client.company_name || 'Sin empresa registrada')} · ${esc(client.email)}${client.phone ? ` · ${esc(client.phone)}` : ''}</p><div class="client-actions">${btn('Modificar datos', `showClientEditForm('${client.id}')`, 'small secondary')}${accessAction}${passwordAction}${btn('Eliminar cliente', `confirmClientAction('${client.id}', 'delete')`, 'small danger')}</div></div><span class="status ${isActive ? '' : 'progress'}">${isActive ? 'Activo' : 'Inactivo'}</span></article>`;
+  const action = name => `confirmClientAction('${client.id}', '${name}')`;
+  const primary = !hasAccess ? abtn('Conceder acceso', action('grant_access'), 'primary')
+    : isActive ? abtn('Restablecer contraseña', action('reset_password'), 'primary')
+    : abtn('Reactivar usuario', action('reactivate_access'), 'primary');
+  const items = [];
+  if (hasAccess && isActive) items.push({ label: 'Inactivar usuario', action: action('deactivate_access') });
+  if (hasAccess && !isActive) items.push({ label: 'Restablecer contraseña', action: action('reset_password') });
+  items.push({ label: 'Eliminar cliente', action: action('delete'), danger: true });
+  return adminCard({
+    avatar: esc(initials(client.first_name, client.last_name)),
+    title: `${client.first_name} ${client.last_name}`,
+    subtitle: client.company_name || 'Sin empresa registrada',
+    chips: [[isActive ? 'Activo' : 'Inactivo', isActive ? '' : 'off'], [hasAccess ? (isActive ? 'Con acceso al portal' : 'Acceso inactivo') : 'Contacto', 'outline']],
+    meta: [['mail', client.email, `mailto:${client.email}`], client.phone ? ['phone', client.phone, `tel:${String(client.phone).replace(/\s/g, '')}`] : null],
+    actions: primary + abtn('Modificar datos', `showClientEditForm('${client.id}')`) + actionMenu(`menu-client-${client.id}`, items),
+  });
 }
 
 function pagination(totalPages) {
@@ -645,14 +718,21 @@ async function adminProjectsView() {
   const totalPages = Math.max(1, Math.ceil((count || 0) / pageSize));
   if (state.projectPage > totalPages) { state.projectPage = totalPages; return adminProjectsView(); }
   const list = data.length ? `<section class="admin-list">${data.map(projectCard).join('')}</section>${projectPagination(totalPages)}` : emptySearchMessage('proyectos', 'Aún no hay proyectos registrados.');
-  const body = `<div class="admin-module-actions">${btn('Crear proyecto', 'showProjectForm()', 'primary')}${searchBox('proyectos', 'Código, título, servicio o cliente')}<label class="filter-select"><span>Filtrar por estado</span><select aria-label="Filtrar proyectos por estado" onchange="changeProjectFilter(this.value)"><option value="todos" ${filter === 'todos' ? 'selected' : ''}>Mostrar todo</option><option value="planificado" ${filter === 'planificado' ? 'selected' : ''}>Planificados</option><option value="en_curso" ${filter === 'en_curso' ? 'selected' : ''}>En curso</option><option value="pausado" ${filter === 'pausado' ? 'selected' : ''}>Pausados</option><option value="finalizado" ${filter === 'finalizado' ? 'selected' : ''}>Finalizados</option><option value="cancelado" ${filter === 'cancelado' ? 'selected' : ''}>Cancelados</option></select></label></div>${list}`;
+  const body = `${adminToolbar('proyectos', 'Código, título, servicio o cliente', { filter: filterSelect('Filtrar proyectos por estado', 'changeProjectFilter', [['todos', 'Todos'], ['planificado', 'Planificados'], ['en_curso', 'En curso'], ['pausado', 'Pausados'], ['finalizado', 'Finalizados'], ['cancelado', 'Cancelados']], filter), create: createButton('Crear proyecto', 'showProjectForm()') })}${list}`;
   adminModuleShell('proyectos', 'Proyectos', 'Revisa los servicios en curso y el historial de proyectos registrados.', body);
 }
 
 function projectCard(project) {
-  const clientName = project.clients ? `${project.clients.first_name} ${project.clients.last_name}` : 'Cliente no disponible';
+  const clientName = project.clients ? `${project.clients.first_name} ${project.clients.last_name}${project.clients.company_name ? ` · ${project.clients.company_name}` : ''}` : 'Cliente no disponible';
   const dates = project.end_date ? `${date(project.start_date || project.project_date)} · Finaliza ${date(project.end_date)}` : date(project.start_date || project.project_date);
-  return `<article class="admin-list-card"><div><p class="eyebrow">${esc(project.code)}</p><h2>${esc(project.title)}</h2><p>${esc(clientName)} · ${esc(project.service)} · ${dates}</p><div class="client-actions">${btn('Modificar proyecto', `showProjectEditForm('${project.id}')`, 'small secondary')}</div></div><span class="status ${projectStatusClass(project.status)}">${status(project.status)}</span></article>`;
+  return adminCard({
+    avatar: ic.folder,
+    title: project.title,
+    subtitle: clientName,
+    chips: [[status(project.status), chipKind(projectStatusClass(project.status))], [project.code, 'outline']],
+    meta: [['tag', project.service], ['calendar', dates]],
+    actions: abtn('Modificar proyecto', `showProjectEditForm('${project.id}')`, 'primary'),
+  });
 }
 
 function projectPagination(totalPages) {
@@ -721,7 +801,7 @@ async function adminServicesView() {
     const totalPages = Math.max(1, Math.ceil((count || 0) / pageSize));
     if (state.servicePage > totalPages) { state.servicePage = totalPages; return adminServicesView(); }
     const list = data.length ? `<section class="admin-list">${data.map(service => adminServiceCard(service, alertDays)).join('')}</section>${servicePagination(totalPages)}` : emptySearchMessage('servicios', 'Aún no hay servicios registrados.');
-    const body = `<div class="admin-module-actions">${btn('Crear servicio', 'showServiceForm()', 'primary')}${searchBox('servicios', 'Servicio, observaciones o cliente')}<label class="filter-select"><span>Filtrar por estado</span><select aria-label="Filtrar servicios por estado" onchange="changeServiceFilter(this.value)"><option value="todos" ${filter === 'todos' ? 'selected' : ''}>Mostrar todo</option><option value="activo" ${filter === 'activo' ? 'selected' : ''}>Activos</option><option value="inactivo" ${filter === 'inactivo' ? 'selected' : ''}>Inactivos</option><option value="proximo_vencer" ${filter === 'proximo_vencer' ? 'selected' : ''}>Próximo a vencer</option><option value="vencido" ${filter === 'vencido' ? 'selected' : ''}>Vencidos</option></select></label></div>${list}`;
+    const body = `${adminToolbar('servicios', 'Servicio, observaciones o cliente', { filter: filterSelect('Filtrar servicios por estado', 'changeServiceFilter', [['todos', 'Todos'], ['activo', 'Activos'], ['inactivo', 'Inactivos'], ['proximo_vencer', 'Próximo a vencer'], ['vencido', 'Vencidos']], filter), create: createButton('Crear servicio', 'showServiceForm()') })}${list}`;
     adminModuleShell('servicios', 'Servicios', 'Gestiona renovaciones recurrentes, estados y comprobantes de cada cliente.', body);
   } catch (error) { dataError('Servicios', error); }
 }
@@ -730,11 +810,22 @@ function adminServiceCard(service, alertDays) {
   const renewal = openRenewal(service);
   const clientName = service.clients ? `${service.clients.first_name} ${service.clients.last_name}${service.clients.company_name ? ` · ${service.clients.company_name}` : ''}` : 'Cliente no disponible';
   const active = service.active !== false;
-  const renewalText = renewal ? `${date(renewal.renewal_date)} · ${renewalStatus(renewal, alertDays)}` : 'Sin renovación programada';
-  const detailText = active
-    ? `${esc(clientName)} · ${service.amount === null ? 'Valor por definir' : money(service.amount)} · ${renewalText}`
-    : `${esc(clientName)} · Servicio inactivo. No tiene renovaciones ni cobros futuros programados.`;
-  return `<article class="admin-list-card"><div><p class="eyebrow">${esc(service.portal_service_recurrences?.name || 'Sin recurrencia')}</p><h2>${esc(service.name)}</h2><p>${detailText}</p><div class="client-actions">${btn('Modificar servicio', `showServiceEditForm('${service.id}')`, 'small secondary')}${renewal && active ? btn('Confirmar renovación', `showRenewServiceForm('${renewal.id}')`, 'small') : ''}${btn(active ? 'Inactivar servicio' : 'Reactivar servicio', `setClientServiceActive('${service.id}', ${!active})`, 'small secondary')}</div></div><span class="status ${active ? (renewal ? renewalStatusClass(renewal, alertDays) : 'progress') : 'progress'}">${active ? (renewal ? renewalStatus(renewal, alertDays) : 'Sin programar') : 'Inactivo'}</span></article>`;
+  const stateLabel = active ? (renewal ? renewalStatus(renewal, alertDays) : 'Sin programar') : 'Inactivo';
+  const stateKind = active ? (renewal ? chipKind(renewalStatusClass(renewal, alertDays)) : 'warn') : 'off';
+  const meta = active
+    ? [['wallet', service.amount === null ? 'Valor por definir' : money(service.amount)], ['calendar', renewal ? `${date(renewal.renewal_date)} · ${renewalStatus(renewal, alertDays)}` : 'Sin renovación programada']]
+    : [['calendar', 'Servicio inactivo. No tiene renovaciones ni cobros futuros programados.']];
+  const toggle = { label: active ? 'Inactivar servicio' : 'Reactivar servicio', action: `setClientServiceActive('${service.id}', ${!active})` };
+  const main = renewal && active ? abtn('Confirmar renovación', `showRenewServiceForm('${renewal.id}')`, 'primary') : '';
+  const edit = abtn('Modificar servicio', `showServiceEditForm('${service.id}')`, main ? 'secondary' : 'primary');
+  return adminCard({
+    avatar: ic.repeat,
+    title: service.name,
+    subtitle: clientName,
+    chips: [[stateLabel, stateKind], [service.portal_service_recurrences?.name || 'Sin recurrencia', 'outline']],
+    meta,
+    actions: main + edit + actionMenu(`menu-service-${service.id}`, [toggle]),
+  });
 }
 
 function servicePagination(totalPages) {
@@ -822,17 +913,33 @@ async function adminPaymentsView() {
   const data = allPayments.slice(from, from + pageSize);
   state.payments = new Map(projectPayments.map(payment => [payment.id, payment]));
   const list = data.length ? `<section class="admin-list">${data.map(paymentCard).join('')}</section>${paymentPagination(totalPages)}` : emptySearchMessage('pagos', 'Aún no hay pagos registrados.');
-  const body = `<div class="admin-module-actions">${btn('Registrar pago', 'showPaymentForm()', 'primary')}${searchBox('pagos', 'Código, concepto, proyecto, servicio o cliente')}<label class="filter-select"><span>Filtrar por estado</span><select aria-label="Filtrar pagos por estado" onchange="changePaymentFilter(this.value)"><option value="todos" ${filter === 'todos' ? 'selected' : ''}>Mostrar todo</option><option value="pendiente" ${filter === 'pendiente' ? 'selected' : ''}>Pendientes</option><option value="confirmado" ${filter === 'confirmado' ? 'selected' : ''}>Confirmados</option><option value="cancelado" ${filter === 'cancelado' ? 'selected' : ''}>Cancelados</option></select></label></div>${list}`;
+  const body = `${adminToolbar('pagos', 'Código, concepto, proyecto, servicio o cliente', { filter: filterSelect('Filtrar pagos por estado', 'changePaymentFilter', [['todos', 'Todos'], ['pendiente', 'Pendientes'], ['confirmado', 'Confirmados'], ['cancelado', 'Cancelados']], filter), create: createButton('Registrar pago', 'showPaymentForm()') })}${list}`;
   adminModuleShell('pagos', 'Pagos', 'Consulta pagos de proyectos y renovaciones de servicios en un mismo lugar.', body);
 }
 
 function paymentCard(payment) {
   if (payment.source === 'service') {
-    const clientName = payment.client_services?.clients ? `${payment.client_services.clients.first_name} ${payment.client_services.clients.last_name}` : 'Cliente no disponible';
-    return `<article class="admin-list-card"><div><p class="eyebrow">Renovación de servicio</p><h2>${esc(payment.client_services?.name || 'Servicio no disponible')}</h2><p>${esc(clientName)} · ${payment.client_services?.amount === null ? 'Valor por definir' : money(payment.client_services?.amount)} · Renovado el ${date(payment.renewed_at)}</p><div class="client-actions">${payment.receipt_path ? btn('Ver comprobante', `openServiceReceipt('${esc(payment.receipt_path)}')`, 'small secondary') : ''}${btn('Ver servicio', "location.hash='#admin-servicios'", 'small secondary')}</div></div><span class="status">Renovado</span></article>`;
+    const client = payment.client_services?.clients;
+    const clientName = client ? `${client.first_name} ${client.last_name}${client.company_name ? ` · ${client.company_name}` : ''}` : 'Cliente no disponible';
+    return adminCard({
+      avatar: ic.repeat,
+      title: payment.client_services?.name || 'Servicio no disponible',
+      subtitle: clientName,
+      chips: [['Renovado', ''], ['Renovación de servicio', 'outline']],
+      meta: [['wallet', payment.client_services?.amount === null ? 'Valor por definir' : money(payment.client_services?.amount)], ['calendar', `Renovado el ${date(payment.renewed_at)}`]],
+      actions: (payment.receipt_path ? abtn('Ver comprobante', `openServiceReceipt('${esc(payment.receipt_path)}')`, 'primary') : '') + abtn('Ver servicio', "location.hash='#admin-servicios'"),
+    });
   }
-  const clientName = payment.projects?.clients ? `${payment.projects.clients.first_name} ${payment.projects.clients.last_name}` : 'Cliente no disponible';
-  return `<article class="admin-list-card"><div><p class="eyebrow">${esc(payment.code)}</p><h2>${paymentType(payment.payment_type)}</h2><p>${esc(payment.projects?.title || 'Proyecto no disponible')} · ${esc(clientName)} · ${payment.amount ? money(payment.amount) : 'Sin monto registrado'} · ${payment.status === 'confirmado' ? date(payment.payment_date) : paymentStatus(payment.status)}</p><div class="client-actions">${btn('Modificar pago', `showPaymentEditForm('${payment.id}')`, 'small secondary')}${payment.receipt_path ? btn('Ver comprobante', `openPaymentReceipt('${esc(payment.receipt_path)}')`, 'small secondary') : ''}</div></div><span class="status ${paymentStatusClass(payment.status)}">${paymentStatus(payment.status)}</span></article>`;
+  const client = payment.projects?.clients;
+  const clientName = client ? `${client.first_name} ${client.last_name}${client.company_name ? ` · ${client.company_name}` : ''}` : 'Cliente no disponible';
+  return adminCard({
+    avatar: ic.wallet,
+    title: paymentType(payment.payment_type),
+    subtitle: `${payment.projects?.title || 'Proyecto no disponible'} · ${clientName}`,
+    chips: [[paymentStatus(payment.status), chipKind(paymentStatusClass(payment.status))], [payment.code, 'outline']],
+    meta: [['wallet', payment.amount ? money(payment.amount) : 'Sin monto registrado'], ['calendar', payment.status === 'confirmado' ? date(payment.payment_date) : paymentStatus(payment.status)]],
+    actions: abtn('Modificar pago', `showPaymentEditForm('${payment.id}')`, 'primary') + (payment.receipt_path ? abtn('Ver comprobante', `openPaymentReceipt('${esc(payment.receipt_path)}')`) : ''),
+  });
 }
 
 function paymentPagination(totalPages) {
@@ -912,9 +1019,21 @@ async function adminSurveysView() {
   const totalPages = Math.max(1, Math.ceil(data.length / pageSize));
   if (state.surveyPage > totalPages) { state.surveyPage = totalPages; return adminSurveysView(); }
   const pageData = data.slice((state.surveyPage - 1) * pageSize, state.surveyPage * pageSize);
-  const list = data.length ? `<section class="admin-list">${pageData.map(response => { const client = response.clients ? `${response.clients.first_name} ${response.clients.last_name}${response.clients.company_name ? ` · ${response.clients.company_name}` : ''}` : 'Sin cliente asociado'; return `<article class="admin-list-card"><div><p class="eyebrow">CSAT · ${date(response.submitted_at)}</p><h2>${response.satisfaction} / 5 · ${expectation(response.expectation)}</h2><p>${esc(response.email)}${response.improvement ? ` · ${esc(response.improvement)}` : ''}</p><p class="association ${response.client_id ? '' : 'unmatched'}">${response.client_id ? `Cliente asociado: ${esc(client)}` : 'Sin coincidencia de correo con un cliente'}</p></div><span class="status">Respondida</span></article>`; }).join('')}</section>${surveyPagination(totalPages)}` : emptySearchMessage('encuestas', 'Aún no hay respuestas de satisfacción.');
-  const syncActions = `<div class="admin-module-actions">${btn('Sincronización parcial', "syncCsatClientAssociations('partial')", 'secondary')}${btn('Sincronización completa', 'confirmCompleteCsatSynchronization()', 'primary')}</div><p class="field-note">La parcial asocia solo encuestas nuevas sin cliente. La completa revisa todas las coincidencias actuales por correo.</p>`;
-  adminModuleShell('encuestas', 'Encuestas', 'Consulta las respuestas, métricas y asociaciones con clientes.', completeMetrics + syncActions + `<div class="admin-module-actions">${searchBox('encuestas', 'Correo, comentario o cliente')}</div>` + list);
+  const surveyCards = pageData.map(surveyCard).join('');
+  const list = data.length ? `<section class="admin-list">${surveyCards}</section>${surveyPagination(totalPages)}` : emptySearchMessage('encuestas', 'Aún no hay respuestas de satisfacción.');
+  const syncActions = `${adminToolbar('encuestas', 'Correo, comentario o cliente', { create: abtn('Sincronización parcial', "syncCsatClientAssociations('partial')") + abtn('Sincronización completa', 'confirmCompleteCsatSynchronization()', 'primary') })}<p class="field-note">La parcial asocia solo encuestas nuevas sin cliente. La completa revisa todas las coincidencias actuales por correo.</p>`;
+  adminModuleShell('encuestas', 'Encuestas', 'Consulta las respuestas, métricas y asociaciones con clientes.', completeMetrics + syncActions + list);
+}
+
+function surveyCard(response) {
+  const client = response.clients ? `${response.clients.first_name} ${response.clients.last_name}${response.clients.company_name ? ` · ${response.clients.company_name}` : ''}` : '';
+  return adminCard({
+    avatar: `<span>${response.satisfaction}</span>`,
+    title: `${response.satisfaction} / 5 · ${expectation(response.expectation)}`,
+    subtitle: `CSAT · ${date(response.submitted_at)}`,
+    chips: [['Respondida', '']],
+    meta: [['mail', response.email, `mailto:${response.email}`], response.improvement ? ['message', response.improvement] : null, ['user', response.client_id ? `Cliente asociado: ${client}` : 'Sin coincidencia de correo con un cliente', '', response.client_id ? 'association' : 'association unmatched']],
+  });
 }
 
 function surveyPagination(totalPages) {
@@ -1199,8 +1318,8 @@ function returnLabel(v) { return ({ si: 'Sí', tal_vez: 'Tal vez', no: 'No' })[v
 function date(v) { return v ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(new Date(`${v.slice(0, 10)}T12:00:00`)) : 'Sin fecha'; }
 function money(v) { return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(v); }
 
-Object.assign(window, { runAdminSearch, clearAdminSearch, signIn, signOut, requestPasswordReset, updatePassword, submitCsat, projectInfo, projectPayments, surveyResponse, serviceInfo, openServiceReceipt, copyProjectLink, showClientForm, togglePortalAccess, createPortalClient, updatePortalClient, showClientEditForm, confirmClientAction, runClientAction, changeClientPage, changeClientFilter, showProjectForm, showProjectEditForm, createPortalProject, updatePortalProject, changeProjectPage, changeProjectFilter, showServiceForm, showServiceEditForm, createClientService, updateClientService, setClientServiceActive, showRenewServiceForm, renewClientService, changeServicePage, changeServiceFilter, showPaymentForm, showPaymentEditForm, createPortalPayment, updatePortalPayment, changePaymentPage, changePaymentFilter, openPaymentReceipt, closeTopModal, copyTemporaryPassword, savePortalAppearance, addPortalService, setPortalServiceStatus, addPortalPaymentType, setPortalPaymentTypeStatus, addServiceRecurrence, setServiceRecurrenceStatus, saveServiceAlertSettings, saveDefaultFilters, saveDiagnosticSettings, togglePaymentDetails, changeSurveyPage, syncCsatClientAssociations, confirmCompleteCsatSynchronization, runCompleteCsatSynchronization });
-const diagnostic = createDiagnostic({ app, supabase, state, header, publicHeader, footer, mountTurnstile, captchaToken, resetTurnstile, helpUrl, adminNav, adminModuleShell, arrowIcon, clearCaptcha: () => { const old = turnstileWidgets.get('diagnostic'); if (old && window.turnstile) { try { window.turnstile.remove(old.widgetId); } catch {} } turnstileWidgets.delete('diagnostic'); } });
+Object.assign(window, { runAdminSearch, queueAdminSearch, clearAdminSearch, toggleActionMenu, closeActionMenus, signIn, signOut, requestPasswordReset, updatePassword, submitCsat, projectInfo, projectPayments, surveyResponse, serviceInfo, openServiceReceipt, copyProjectLink, showClientForm, togglePortalAccess, createPortalClient, updatePortalClient, showClientEditForm, confirmClientAction, runClientAction, changeClientPage, changeClientFilter, showProjectForm, showProjectEditForm, createPortalProject, updatePortalProject, changeProjectPage, changeProjectFilter, showServiceForm, showServiceEditForm, createClientService, updateClientService, setClientServiceActive, showRenewServiceForm, renewClientService, changeServicePage, changeServiceFilter, showPaymentForm, showPaymentEditForm, createPortalPayment, updatePortalPayment, changePaymentPage, changePaymentFilter, openPaymentReceipt, closeTopModal, copyTemporaryPassword, savePortalAppearance, addPortalService, setPortalServiceStatus, addPortalPaymentType, setPortalPaymentTypeStatus, addServiceRecurrence, setServiceRecurrenceStatus, saveServiceAlertSettings, saveDefaultFilters, saveDiagnosticSettings, togglePaymentDetails, changeSurveyPage, syncCsatClientAssociations, confirmCompleteCsatSynchronization, runCompleteCsatSynchronization });
+const diagnostic = createDiagnostic({ app, supabase, state, header, publicHeader, footer, mountTurnstile, captchaToken, resetTurnstile, helpUrl, adminNav, adminModuleShell, arrowIcon, adminToolbar, adminCard, abtn, abtnLink, ic, chipKind, clearCaptcha: () => { const old = turnstileWidgets.get('diagnostic'); if (old && window.turnstile) { try { window.turnstile.remove(old.widgetId); } catch {} } turnstileWidgets.delete('diagnostic'); } });
 
 supabase.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') location.hash = '#actualizar-clave'; if (event === 'SIGNED_OUT') { diagnostic.clear(); state.session = null; state.profile = null; } });
 window.addEventListener('hashchange', render);
