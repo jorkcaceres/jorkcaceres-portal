@@ -3,8 +3,8 @@ import { INFO_ITEMS, VERSION, knownCount } from './model.js?v=2.0.0';
 import { escape as esc, reportHTML, makePDF } from './report.js?v=2.0.1';
 
 export function createDiagnostic(deps) {
-  const { app, supabase, state, header, publicHeader, footer, mountTurnstile, captchaToken, resetTurnstile, helpUrl, adminNav, adminModuleShell, arrowIcon } = deps;
-  let suggestionsPage = 1, historyAdmin = null, historySearch = '', suggestionsSearch = '';
+  const { app, supabase, state, header, publicHeader, footer, mountTurnstile, captchaToken, resetTurnstile, helpUrl, adminNav, adminModuleShell, arrowIcon, adminToolbar, adminCard, abtnLink, ic } = deps;
+  let suggestionsPage = 1, historyAdmin = null, lastHistorySearch = '', lastSuggestionsSearch = '';
   let feedbackDraft = '', feedbackId = null, feedbackBusy = false;
   let busy = false, generating = false, current = null, pending = null, storageKey = '', credentials = null, historyPage = 1;
   const key = () => `jc-diagnostic-v1:${state.session?.user?.id || 'guest'}`;
@@ -167,15 +167,6 @@ export function createDiagnostic(deps) {
   }
   const searchWords = term => String(term || '').replace(/[,()%*\\"']/g, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 6);
   const withSearch = (query, term, columns) => searchWords(term).reduce((q, word) => q.or(columns.map(column => `${column}.ilike.%${word}%`).join(',')), query);
-  function searchForm(name, value, placeholder) {
-    return `<form class="search-box" role="search" data-search="${name}"><label class="filter-select"><span>Buscar</span><input name="term" type="search" value="${esc(value)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" maxlength="80" autocomplete="off"></label><button type="submit" class="button small primary">Buscar<span class="circle">${arrowIcon}</span></button>${value ? `<button type="button" class="button small secondary" data-search-clear>Limpiar<span class="circle">${arrowIcon}</span></button>` : ''}</form>`;
-  }
-  function bindSearch(name, apply) {
-    const form = app.querySelector(`[data-search="${name}"]`);
-    if (!form) return;
-    form.addEventListener('submit', event => { event.preventDefault(); apply(String(new FormData(form).get('term') || '').trim().slice(0, 80)); });
-    form.querySelector('[data-search-clear]')?.addEventListener('click', () => apply(''));
-  }
   function pager(page, count, attribute, label) {
     const total = Math.ceil((count || 0) / 10);
     if (total <= 1) return '';
@@ -185,20 +176,22 @@ export function createDiagnostic(deps) {
     load();
     if (!admin && !state.session) { location.hash = '#login'; return; }
     if (historyAdmin !== admin) { historyPage = 1; historyAdmin = admin; }
+    if (admin && state.search.radiografias !== lastHistorySearch) { historyPage = 1; lastHistorySearch = state.search.radiografias; }
     const ownerKey = key(), route = location.hash;
     const renderHistory = body => admin
       ? adminModuleShell('diagnosticos', 'Radiografías', 'Consulta las radiografías de procesos de tus clientes y sus resultados.', body)
       : shell(`<nav class="breadcrumbs" aria-label="Ruta de navegación"><a href="#inicio">Portal</a><span class="breadcrumb-separator" aria-hidden="true">/</span><span aria-current="page">Radiografías de un proceso</span></nav><h1>Mis radiografías de procesos</h1><p class="lead">Consulta tus radiografías, repite una cuando hayas aplicado mejoras y revisa el avance.</p><div class="admin-module-actions"><a class="button primary" href="#diagnostico-nuevo">Hacer nueva radiografía<span class="circle">${arrowIcon}</span></a></div>${body}`);
-    renderHistory('<p>Cargando radiografías…</p>');
+    if (!document.activeElement?.closest?.('.search-field')) renderHistory('<p>Cargando radiografías…</p>');
     let historyQuery = supabase.from('digital_diagnostics').select('id,contact,context,result,created_at,model_version,email', { count: 'exact' });
-    if (admin) historyQuery = withSearch(historyQuery, historySearch, ['email', 'contact->>company_name', 'contact->>name', 'result->report->>process_name']);
+    if (admin) historyQuery = withSearch(historyQuery, state.search.radiografias, ['email', 'contact->>company_name', 'contact->>name', 'result->report->>process_name']);
     const { data, count, error: failure } = await historyQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).range((historyPage - 1) * 10, historyPage * 10 - 1);
     if (ownerKey !== key() || route !== location.hash) return;
     if (!failure && historyPage > Math.max(1, Math.ceil((count || 0) / 10))) { historyPage = Math.max(1, Math.ceil((count || 0) / 10)); return history(admin); }
-    const cards = (data || []).map((r, i) => `<article class="${admin ? 'admin-list-card' : 'card'}"><div><p class="eyebrow">${new Date(r.created_at).toLocaleDateString('es-CO')} · Modelo ${esc(r.result?.guidance_version || r.model_version)}</p><h2>${esc(r.result?.report?.process_name || 'Proceso')}</h2><p>${esc(r.contact?.company_name || 'Negocio')}</p>${admin ? `<p>${esc(r.email)}</p>` : ''}<div class="client-actions"><a class="button small secondary" href="#diagnostico-${r.id}">Ver resultado<span class="circle">${arrowIcon}</span></a></div></div></article>`).join('');
-    renderHistory(`${admin ? searchForm('history', historySearch, 'Proceso, negocio o correo') : ''}<p data-diagnostic-error hidden role="alert"></p>${failure ? '<div class="empty">No pudimos cargar el historial. Vuelve a intentarlo.</div>' : !data?.length ? `<div class="empty">${admin && historySearch ? `No hay resultados para «${esc(historySearch)}».` : admin ? 'Aún no hay radiografías registradas.' : 'Aún no hay radiografías. Tu primera radiografía te mostrará dónde se atora un proceso.'}</div>` : `<section class="${admin ? 'admin-list' : 'diagnostic-history'}">${cards}</section>${pager(historyPage, count, 'data-page', 'radiografías')}`}`);
+    const cards = (data || []).map((r, i) => admin
+      ? adminCard({ avatar: ic.pulse, title: r.result?.report?.process_name || 'Proceso', subtitle: r.contact?.company_name || 'Negocio', chips: [[`Modelo ${r.result?.guidance_version || r.model_version}`, 'outline']], meta: [['mail', r.email, `mailto:${r.email}`], ['calendar', new Date(r.created_at).toLocaleDateString('es-CO')]], actions: abtnLink('Ver resultado', `#diagnostico-${r.id}`, 'primary') })
+      : `<article class="card"><div><p class="eyebrow">${new Date(r.created_at).toLocaleDateString('es-CO')} · Modelo ${esc(r.result?.guidance_version || r.model_version)}</p><h2>${esc(r.result?.report?.process_name || 'Proceso')}</h2><p>${esc(r.contact?.company_name || 'Negocio')}</p><div class="client-actions"><a class="button small secondary" href="#diagnostico-${r.id}">Ver resultado<span class="circle">${arrowIcon}</span></a></div></div></article>`).join('');
+    renderHistory(`${admin ? adminToolbar('radiografias', 'Proceso, negocio o correo') : ''}<p data-diagnostic-error hidden role="alert"></p>${failure ? '<div class="empty">No pudimos cargar el historial. Vuelve a intentarlo.</div>' : !data?.length ? `<div class="empty">${admin && state.search.radiografias ? `No hay resultados para «${esc(state.search.radiografias)}».` : admin ? 'Aún no hay radiografías registradas.' : 'Aún no hay radiografías. Tu primera radiografía te mostrará dónde se atora un proceso.'}</div>` : `<section class="${admin ? 'admin-list' : 'diagnostic-history'}">${cards}</section>${pager(historyPage, count, 'data-page', 'radiografías')}`}`);
     app.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => { historyPage += Number(b.dataset.page); history(admin); }));
-    if (admin) bindSearch('history', term => { historySearch = term; historyPage = 1; history(true); });
   }
   async function record(id) {
     load();
@@ -214,19 +207,27 @@ export function createDiagnostic(deps) {
     view();
   }
   async function suggestions() {
+    if (state.search.sugerencias !== lastSuggestionsSearch) { suggestionsPage = 1; lastSuggestionsSearch = state.search.sugerencias; }
     const renderSuggestions = body => adminModuleShell('sugerencias', 'Sugerencias', 'Revisa los comentarios sobre la radiografía y da seguimiento a las mejoras propuestas.', body);
-    renderSuggestions('<p>Cargando sugerencias…</p>');
+    if (!document.activeElement?.closest?.('.search-field')) renderSuggestions('<p>Cargando sugerencias…</p>');
     const route = location.hash, ownerKey = key();
-    const { data, count, error: failure } = await withSearch(supabase.from('digital_diagnostic_feedback').select('id,contact,message,phase,created_at,status', { count: 'exact' }), suggestionsSearch, ['message', 'email', 'status', 'contact->>company_name']).order('created_at', { ascending: false }).order('id', { ascending: false }).range((suggestionsPage - 1) * 10, suggestionsPage * 10 - 1);
+    const { data, count, error: failure } = await withSearch(supabase.from('digital_diagnostic_feedback').select('id,contact,message,phase,created_at,status', { count: 'exact' }), state.search.sugerencias, ['message', 'email', 'status', 'contact->>company_name']).order('created_at', { ascending: false }).order('id', { ascending: false }).range((suggestionsPage - 1) * 10, suggestionsPage * 10 - 1);
     if (route !== location.hash || ownerKey !== key()) return;
     if (!failure && suggestionsPage > Math.max(1, Math.ceil((count || 0) / 10))) { suggestionsPage = Math.max(1, Math.ceil((count || 0) / 10)); return suggestions(); }
     const phases = { context: 'Contexto del negocio', axis: 'Conversación', question: 'Conversación', review: 'Revisión de la radiografía', done: 'Resultado' };
-    renderSuggestions(`${searchForm('suggestions', suggestionsSearch, 'Mensaje, negocio, correo o estado')}${failure ? '<div class="empty">No pudimos cargar las sugerencias.</div>' : !data?.length ? `<div class="empty">${suggestionsSearch ? `No hay resultados para «${esc(suggestionsSearch)}».` : 'Aún no hay sugerencias.'}</div>` : `<section class="admin-list">${data.map(r => `<article class="admin-list-card"><div><p class="eyebrow">${new Date(r.created_at).toLocaleString('es-CO')} · ${esc(phases[r.phase] || 'Radiografía')}</p><h2>${esc(r.contact?.company_name || 'Negocio')}</h2><p>${esc(r.contact?.email)}</p><div class="form"><p>${esc(r.message)}</p><label class="field">Estado<select data-feedback-state="${r.id}">${['Nuevo','En revisión','Resuelto'].map(v => `<option ${v === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div></div></article>`).join('')}</section>${pager(suggestionsPage, count, 'data-suggestion-page', 'sugerencias')}`}<p data-diagnostic-error role="alert" hidden></p>`);
-    bindSearch('suggestions', term => { suggestionsSearch = term; suggestionsPage = 1; suggestions(); });
+    const statuses = ['Nuevo', 'En revisión', 'Resuelto'];
+    const suggestionCard = r => adminCard({
+      avatar: ic.message,
+      title: r.contact?.company_name || 'Negocio',
+      subtitle: `${new Date(r.created_at).toLocaleString('es-CO')} · ${phases[r.phase] || 'Radiografía'}`,
+      meta: [r.contact?.email ? ['mail', r.contact.email, `mailto:${r.contact.email}`] : null, ['message', r.message]],
+      actions: `<label class="select-field status-field"><select aria-label="Estado de la sugerencia" data-feedback-state="${r.id}">${statuses.map(v => `<option ${v === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select>${ic.chevron}</label>`
+    });
+    renderSuggestions(`${adminToolbar('sugerencias', 'Mensaje, negocio, correo o estado')}${failure ? '<div class="empty">No pudimos cargar las sugerencias.</div>' : !data?.length ? `<div class="empty">${state.search.sugerencias ? `No hay resultados para «${esc(state.search.sugerencias)}».` : 'Aún no hay sugerencias.'}</div>` : `<section class="admin-list">${data.map(suggestionCard).join('')}</section>${pager(suggestionsPage, count, 'data-suggestion-page', 'sugerencias')}`}<p data-diagnostic-error role="alert" hidden></p>`);
     app.querySelectorAll('[data-suggestion-page]').forEach(b => b.onclick = () => { suggestionsPage += Number(b.dataset.suggestionPage); suggestions(); });
     app.querySelectorAll('[data-feedback-state]').forEach(select => select.onchange = async () => { select.disabled = true; const { error: failure } = await supabase.from('digital_diagnostic_feedback').update({ status: select.value }).eq('id', select.dataset.feedbackState); if (failure) error('No se pudo guardar el estado. Recarga para comprobarlo.'); select.disabled = false; });
   }
   function newDiagnostic() { current = null; credentials = null; pending = null; save(); if (location.hash !== '#diagnostico-nuevo') { location.hash = '#diagnostico-nuevo'; return; } view(); }
-  function clear() { historySearch = ''; suggestionsSearch = ''; suggestionsPage = 1; historyAdmin = null; feedbackDraft = ''; feedbackId = null; current = null; credentials = null; pending = null; storageKey = ''; historyPage = 1; }
+  function clear() { lastHistorySearch = ''; lastSuggestionsSearch = ''; suggestionsPage = 1; historyAdmin = null; feedbackDraft = ''; feedbackId = null; current = null; credentials = null; pending = null; storageKey = ''; historyPage = 1; }
   return { view, newDiagnostic, history, record, suggestions, clear };
 }
