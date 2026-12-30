@@ -105,7 +105,7 @@ export default {
 
     const { data: accessProfile } = await ctx.supabaseAdmin
       .from('profiles')
-      .select('id')
+      .select('id, role')
       .eq('client_id', clientId)
       .maybeSingle()
 
@@ -164,6 +164,34 @@ export default {
         .eq('id', clientId)
       if (accessUpdateError) return json({ error: 'El acceso fue creado, pero no se pudo actualizar el estado del cliente.' }, 500)
       return json({ temporaryPassword })
+    }
+
+    if (action === 'delete') {
+      if (accessProfile?.role === 'admin') return json({ error: 'No se puede eliminar un cliente vinculado a un administrador.' }, 400)
+      if (accessProfile?.id === ctx.userClaims.id) return json({ error: 'No puedes eliminar tu propia cuenta.' }, 400)
+
+      const [projects, services] = await Promise.all([
+        ctx.supabaseAdmin.from('projects').select('id', { count: 'exact', head: true }).eq('client_id', clientId),
+        ctx.supabaseAdmin.from('client_services').select('id', { count: 'exact', head: true }).eq('client_id', clientId),
+      ])
+      if (projects.error || services.error) return json({ error: 'No fue posible verificar los registros asociados al cliente.' }, 500)
+      if ((projects.count ?? 0) > 0 || (services.count ?? 0) > 0) {
+        return json({ error: 'Este cliente tiene proyectos o servicios asociados. Elimínalos primero o inactiva al cliente para conservar el historial.' }, 409)
+      }
+
+      if (accessProfile) {
+        const { error: authDeleteError } = await ctx.supabaseAdmin.auth.admin.deleteUser(accessProfile.id)
+        if (authDeleteError) return json({ error: authDeleteError.message || 'No fue posible eliminar el acceso del cliente.' }, 400)
+        await ctx.supabaseAdmin.from('profiles').delete().eq('client_id', clientId)
+      }
+
+      // Las encuestas y radiografías se conservan sin asociación al cliente.
+      await ctx.supabaseAdmin.from('csat_responses').update({ client_id: null }).eq('client_id', clientId)
+      await ctx.supabaseAdmin.from('digital_diagnostics').update({ client_id: null }).eq('client_id', clientId)
+
+      const { error: deleteError } = await ctx.supabaseAdmin.from('clients').delete().eq('id', clientId)
+      if (deleteError) return json({ error: 'No fue posible eliminar al cliente.' }, 500)
+      return json({ ok: true })
     }
 
     if (!accessProfile) return json({ error: 'Este contacto aún no tiene acceso al portal.' }, 400)

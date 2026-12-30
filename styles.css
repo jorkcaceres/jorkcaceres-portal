@@ -40,6 +40,14 @@ h3 { font-size: 1.22rem; margin-bottom: 6px; }
 .button .circle svg { width: 16px; height: 16px; display: block; }
 .button.primary { background: var(--navy); }
 .button.secondary { background: var(--white); color: var(--ink); border: 1px solid var(--line); }
+.button.danger { background: #fff; color: #a4262c; border: 1px solid #e3b4b6; }
+.button.danger .circle { background: #a4262c; color: #fff; }
+.button.danger:hover { background: #fdf2f2; }
+.search-box { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.search-box .filter-select input { appearance: none; width: 260px; max-width: 100%; min-height: 46px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 1rem; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.search-box .filter-select input:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(13, 55, 140, .12); }
+.search-box .button { min-height: 46px; }
+@media (max-width: 640px) { .search-box { width: 100%; } .search-box .filter-select { flex: 1 1 100%; } .search-box .filter-select input { width: 100%; } }
 .button.small { padding: 8px 11px 8px 15px; font-size: .9rem; }
 .button.small .circle { width: 24px; height: 24px; }
 
